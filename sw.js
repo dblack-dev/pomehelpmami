@@ -1,9 +1,9 @@
-/* น้องหมาช่วยแปลนิยาย — Service Worker
- * - App shell: precache แล้วใช้ cache-first / offline fallback
+﻿/* à¸™à¹‰à¸­à¸‡à¸«à¸¡à¸²à¸Šà¹ˆà¸§à¸¢à¹à¸›à¸¥à¸™à¸´à¸¢à¸²à¸¢ â€” Service Worker
+ * - App shell: precache à¹à¸¥à¹‰à¸§à¹ƒà¸Šà¹‰ cache-first / offline fallback
  * - CDN (Tailwind / Google Fonts): stale-while-revalidate
- * - Firebase / Google Auth / Firestore / Gemini APIs: ผ่านเน็ตตรง ๆ ไม่แคช
+ * - Firebase / Google Auth / Firestore / Gemini APIs: à¸œà¹ˆà¸²à¸™à¹€à¸™à¹‡à¸•à¸•à¸£à¸‡ à¹† à¹„à¸¡à¹ˆà¹à¸„à¸Š
  */
-const VERSION = 'v1.6.0';
+const VERSION = 'v1.5.5';
 const SHELL_CACHE = `pomehelpmami-shell-${VERSION}`;
 const RUNTIME_CACHE = `pomehelpmami-runtime-${VERSION}`;
 
@@ -85,7 +85,7 @@ self.addEventListener('fetch', (event) => {
         return fresh;
       } catch (e) {
         const cached = await caches.match('./index.html', { ignoreSearch: true });
-        return cached || new Response('ออฟไลน์อยู่ และยังไม่มีข้อมูลในแคช', {
+        return cached || new Response('à¸­à¸­à¸Ÿà¹„à¸¥à¸™à¹Œà¸­à¸¢à¸¹à¹ˆ à¹à¸¥à¸°à¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¸¡à¸µà¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¹ƒà¸™à¹à¸„à¸Š', {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
