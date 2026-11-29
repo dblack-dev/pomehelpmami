@@ -1959,6 +1959,44 @@ ${contentBlock}
       }
     }
 
+    function launchDoneConfetti(anchorEl) {
+      try {
+        const rect = anchorEl?.getBoundingClientRect?.();
+        const originX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const originY = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+        const colors = ['#f97316', '#facc15', '#10b981', '#38bdf8', '#f472b6', '#a855f7'];
+        const count = 22;
+        for (let i = 0; i < count; i++) {
+          const dot = document.createElement('span');
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const dist = 36 + Math.random() * 58;
+          const dx = Math.cos(angle) * dist;
+          const dy = Math.sin(angle) * dist - 18;
+          const size = 5 + Math.floor(Math.random() * 5);
+          dot.style.cssText = `
+            position: fixed;
+            left: ${originX}px;
+            top: ${originY}px;
+            width: ${size}px;
+            height: ${size}px;
+            background: ${colors[i % colors.length]};
+            border-radius: ${i % 3 === 0 ? '9999px' : '2px'};
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+            transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1), opacity 700ms ease-out;
+          `;
+          document.body.appendChild(dot);
+          requestAnimationFrame(() => {
+            dot.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px)) rotate(${Math.round(Math.random() * 320)}deg) scale(0.4)`;
+            dot.style.opacity = '0';
+          });
+          setTimeout(() => dot.remove(), 750);
+        }
+      } catch (_) {}
+    }
+
     let lastAutoFocusToken = 0;
 
     function toggleDone(idx, advanceOnDone = false) {
@@ -1975,6 +2013,7 @@ ${contentBlock}
       const card = document.getElementById(`row-${idx}`);
       const btn = document.getElementById(`done-btn-${idx}`);
       if (p.done) {
+        launchDoneConfetti(btn);
         card.classList.add('dm-row-done', 'border-emerald-400', 'opacity-85');
         card.classList.remove('border-amber-200/80');
         btn.className = 'px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm';
@@ -2298,11 +2337,13 @@ ${contentBlock}
 
         const renderAICol = (field, icon, colorCls, nameHtml, tagHtml, htmlContent, rawContent) => `
           <div class="p-4 lg:p-5 min-h-[180px] flex flex-col">
-            <div class="flex flex-wrap justify-between items-center gap-1.5 mb-2">
-              <div class="text-xs font-bold ${colorCls} flex items-center">
-                ${icon} <span class="ml-1" data-ai-label="${field.slice(-1)}">${nameHtml}</span>${tagHtml}
+            <div class="flex flex-col gap-1.5 mb-2.5">
+              <div class="text-xs font-bold ${colorCls} flex items-center min-w-0">
+                ${icon} <span class="ml-1 truncate" data-ai-label="${field.slice(-1)}">${nameHtml}</span>${tagHtml}
               </div>
-              ${renderFieldControlsHtml(idx, field, totalRows)}
+              <div class="flex items-center">
+                ${renderFieldControlsHtml(idx, field, totalRows)}
+              </div>
             </div>
             <div id="${field}-display-${idx}" class="dm-text ${fontClass} leading-relaxed text-stone-800 whitespace-pre-wrap select-text flex-1">${htmlContent || `<span class="text-stone-400 italic">(ไม่มีเนื้อหานี้ใน ${nameHtml})</span>`}</div>
             <div id="${field}-edit-wrap-${idx}" class="hidden mt-1.5 flex flex-col gap-2">
