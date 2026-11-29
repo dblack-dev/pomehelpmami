@@ -42,8 +42,52 @@
     html.dark .dm-diff-1 { background-color: rgba(245, 158, 11, 0.28) !important; color: #fef3c7 !important; }
     html.dark .dm-diff-2 { background-color: rgba(16, 185, 129, 0.28) !important; color: #d1fae5 !important; }
     html.dark .dm-diff-3 { background-color: rgba(14, 165, 233, 0.28) !important; color: #e0f2fe !important; }
-    html.dark .dm-row-done { border-color: #065f46 !important; }
-    html.dark .dm-row-done .dm-card-header { background-color: #064e3b !important; }
+    .pome-row-done {
+      background-color: #f3faf6 !important;
+      border-color: #b7dec9 !important;
+    }
+    .pome-row-done .dm-card-header {
+      background-color: #e4f4eb !important;
+      border-color: #c5e5d3 !important;
+    }
+    .pome-done-btn-on {
+      background-color: #d7f0e2;
+      color: #2b674c;
+      border: 1px solid #a9d6bd;
+    }
+    .pome-done-btn-on:hover {
+      background-color: #c5e9d5;
+    }
+    html.dark .dm-row-done {
+      background-color: #111c1a !important;
+      border-color: rgba(134, 200, 165, 0.36) !important;
+    }
+    html.dark .dm-row-done .dm-card-header {
+      background-color: #182925 !important;
+      border-color: rgba(134, 200, 165, 0.25) !important;
+    }
+    html.dark .pome-done-btn-on {
+      background-color: rgba(134, 200, 165, 0.18) !important;
+      color: #a8e4c4 !important;
+      border: 1px solid rgba(134, 200, 165, 0.38) !important;
+    }
+    @keyframes pomePop {
+      0% { transform: scale(0.86); }
+      55% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+    .pome-pop { animation: pomePop 0.28s ease-out; }
+    @keyframes pomeConfettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
+    }
+    .pome-confetti-piece {
+      position: fixed;
+      top: -12px;
+      z-index: 99999;
+      pointer-events: none;
+      animation: pomeConfettiFall linear forwards;
+    }
     html.dark .dm-progress-track { background-color: #1e293b !important; }
     #workspace textarea,
     #workspace input[type="text"] {
@@ -285,8 +329,64 @@
       </div>
     </div>
 
-    <!-- Puppy Progress Bar -->
-    <div id="puppyProgressContainer" class="hidden w-full px-4 pb-2 pt-0.5">
+    <!-- Puppy Companion, Combo, Mini Sprint & Progress Bar -->
+    <div id="puppyProgressContainer" class="hidden w-full px-3 lg:px-5 pb-2 pt-0.5 space-y-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- Left: Pome Avatar + Stats + Cheer Bubble + Accessory Picker -->
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <div class="relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-slate-700">
+            <span id="pomeAvatarBadge" class="text-sm leading-none">🐶</span>
+            <span id="pomeLevelBadge" class="font-bold text-amber-800 dark:text-amber-300">Lv.1</span>
+            <span class="opacity-40">•</span>
+            <span id="pomeTreatsBadge" class="font-semibold text-amber-700 dark:text-amber-200" title="ขนมสะสมของน้องปอม">🦴 0</span>
+            <span class="opacity-40">•</span>
+            <span id="pomeStreakBadge" class="font-semibold text-orange-600 dark:text-orange-300" title="ทำต่อเนื่องรายวัน">🔥 0 วัน</span>
+            <button type="button" onclick="togglePomeAccessoryMenu(event)" id="btnPomeDress" title="แต่งตัวให้น้องปอม"
+              class="ml-1 px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-slate-600 text-[11px] font-semibold hover:bg-amber-100 dark:hover:bg-slate-700 transition">
+              🎀 แต่งตัว
+            </button>
+            <div id="pomeAccessoryMenu" class="hidden absolute left-0 top-full mt-1.5 w-60 dm-card bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-2xl shadow-xl p-2.5 z-50 space-y-1.5">
+              <div class="text-[11px] font-bold dm-muted px-1">🎀 ของแต่งตัวน้องปอม (ปลดล็อกด้วย 🦴)</div>
+              <div id="pomeAccessoryList" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+          </div>
+
+          <span id="pomeCheerText" class="px-2.5 py-1 rounded-full bg-amber-100/70 dark:bg-slate-800/90 text-amber-900 dark:text-amber-200 border border-amber-200/70 dark:border-slate-700 truncate max-w-[320px] sm:max-w-[440px]">
+            🐶 สู้ๆ นะมามี๊ ค่อยๆ เกลาไปทีละชุดนะ!
+          </span>
+        </div>
+
+        <!-- Right: Live Combo + Mini Sprint Timer + Sound Toggle -->
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <span id="pomeComboBadge" class="hidden px-2.5 py-1 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white font-bold shadow-sm">
+            🔥 Combo x2
+          </span>
+
+          <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-slate-700">
+            <select id="pomeSprintPreset" onchange="setPomeSprintMins(this.value)" title="ตั้งเวลา Mini Sprint"
+              class="bg-transparent text-[11px] font-semibold text-amber-900 dark:text-slate-200 outline-none cursor-pointer">
+              <option value="5">5น.</option>
+              <option value="10" selected>10น.</option>
+              <option value="15">15น.</option>
+            </select>
+            <span id="pomeSprintTimer" class="font-mono font-bold text-amber-800 dark:text-amber-300 px-1">10:00</span>
+            <button type="button" id="btnPomeSprintToggle" onclick="togglePomeSprint()" title="เริ่ม/พัก Mini Sprint"
+              class="px-2 py-0.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold transition">
+              ▶
+            </button>
+            <button type="button" onclick="resetPomeSprint()" title="รีเซ็ตเวลา"
+              class="px-1.5 py-0.5 rounded-full hover:bg-amber-200/70 dark:hover:bg-slate-700 text-[11px] dm-muted transition">
+              ↺
+            </button>
+          </div>
+
+          <button type="button" id="btnPomeSoundToggle" onclick="togglePomeSound()" title="เปิด/ปิดเสียงปิ๊งตอนเสร็จ"
+            class="px-2 py-1 rounded-full bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-slate-700 hover:opacity-85 transition">
+            🔊
+          </button>
+        </div>
+      </div>
+
       <div class="relative w-full h-3 dm-progress-track bg-amber-100 rounded-full overflow-visible flex items-center">
         <div id="puppyProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-500" style="width: 0%"></div>
         <span id="puppyRunner" class="absolute -top-2.5 text-lg transition-all duration-500 select-none" style="left: 0%">🐕</span>
@@ -650,6 +750,16 @@
       lastShelfRef: null,
       fontSize: 'text-base',
       darkMode: false,
+      pomeGame: {
+        treats: 0,
+        todayDone: 0,
+        todayDate: '',
+        streakDays: 0,
+        lastActiveDate: '',
+        bestCombo: 0,
+        accessory: 'none',
+        soundOn: true
+      },
       advisor: {
         provider: 'gemini',
         thinkingLevel: 'default',
@@ -714,6 +824,8 @@
 
       updateQuickSwitchLabel();
       updateLiveInputStats();
+      ensurePomeGameState();
+      renderPomeCompanionBar();
       if (state.summaryResult) renderSummaryResult();
 
       if (state.paragraphs && state.paragraphs.length > 0) {
@@ -851,6 +963,7 @@
           state = {
             ...state,
             ...parsed,
+            pomeGame: { ...state.pomeGame, ...(parsed.pomeGame || {}) },
             advisor: { ...state.advisor, ...(parsed.advisor || {}) }
           };
           state.advisor.thinkingLevel = normalizeThinkingLevel(state.advisor.thinkingLevel);
@@ -1917,6 +2030,328 @@ ${contentBlock}
       }
     }
 
+    const POME_ACCESSORIES = [
+      { id: 'none', icon: '', label: 'ปกติ', cost: 0 },
+      { id: 'ribbon', icon: '🎀', label: 'โบว์ชมพู', cost: 15 },
+      { id: 'glasses', icon: '🕶️', label: 'แว่นเท่', cost: 40 },
+      { id: 'cap', icon: '🧢', label: 'หมวกแก๊ป', cost: 80 },
+      { id: 'flower', icon: '🌸', label: 'ทัดดอกไม้', cost: 130 },
+      { id: 'crown', icon: '👑', label: 'มงกุฎทอง', cost: 200 }
+    ];
+
+    const POME_CHEER_LINES = [
+      'เก่งมากมามี๊! ไปต่อเลย โฮ่ง~ 🐾',
+      'สำนวนลื่นไหลสุดๆ เลยครับมามี๊ ✨',
+      'น้องปอมนั่งเชียร์ข้างๆ อยู่น้า 🐶',
+      'ทีละชุด เดี๋ยวเดียวก็จบตอนแล้ว! 💪',
+      'ชุดนี้ไวมากเลย รับขนมไปเลย 🦴',
+      'พักจิบน้ำได้นะ แต่น้องปอมรอเชียร์อยู่ 💛'
+    ];
+
+    let pomeComboCount = 0;
+    let pomeLastDoneAt = 0;
+    let pomeComboTimer = null;
+    let pomeAudioCtx = null;
+    let pomeConfettiDone = false;
+    const pomeSprint = { mins: 10, remainingSec: 600, running: false, intervalId: null, doneInSprint: 0 };
+
+    function pomeLocalDateKey(offsetDays = 0) {
+      const d = new Date(Date.now() + offsetDays * 86400000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function ensurePomeGameState() {
+      if (!state.pomeGame || typeof state.pomeGame !== 'object') {
+        state.pomeGame = {
+          treats: 0, todayDone: 0, todayDate: '', streakDays: 0, lastActiveDate: '',
+          bestCombo: 0, accessory: 'none', soundOn: true
+        };
+      }
+      const g = state.pomeGame;
+      const today = pomeLocalDateKey(0);
+      if (g.todayDate !== today) {
+        g.todayDate = today;
+        g.todayDone = 0;
+      }
+      if (typeof g.treats !== 'number' || g.treats < 0) g.treats = 0;
+      if (typeof g.streakDays !== 'number' || g.streakDays < 0) g.streakDays = 0;
+      if (typeof g.soundOn !== 'boolean') g.soundOn = true;
+      if (!g.accessory) g.accessory = 'none';
+      return g;
+    }
+
+    function playPomeChime(type = 'done', combo = 1) {
+      const g = ensurePomeGameState();
+      if (!g.soundOn) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!pomeAudioCtx) pomeAudioCtx = new AudioCtx();
+        if (pomeAudioCtx.state === 'suspended') pomeAudioCtx.resume();
+        const now = pomeAudioCtx.currentTime;
+
+        const playTone = (freq, startAt, dur, vol = 0.055) => {
+          const osc = pomeAudioCtx.createOscillator();
+          const gain = pomeAudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, startAt);
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.exponentialRampToValueAtTime(vol, startAt + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+          osc.connect(gain);
+          gain.connect(pomeAudioCtx.destination);
+          osc.start(startAt);
+          osc.stop(startAt + dur + 0.02);
+        };
+
+        if (type === 'complete') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, now + i * 0.09, 0.28, 0.065));
+        } else if (type === 'sprint') {
+          playTone(659.25, now, 0.22, 0.06);
+          playTone(880, now + 0.16, 0.32, 0.06);
+        } else {
+          const base = 523.25 * Math.pow(1.045, Math.min(combo - 1, 10));
+          playTone(base, now, 0.15, 0.05);
+          playTone(base * 1.25, now + 0.06, 0.16, 0.045);
+        }
+      } catch (_) {}
+    }
+
+    function launchPomeConfetti() {
+      const colors = ['#f9a8d4', '#a7f3d0', '#fde68a', '#bae6fd', '#ddd6fe', '#fed7aa'];
+      for (let i = 0; i < 28; i++) {
+        const el = document.createElement('div');
+        el.className = 'pome-confetti-piece rounded-sm';
+        el.style.left = `${Math.random() * 98}vw`;
+        el.style.width = `${7 + Math.random() * 7}px`;
+        el.style.height = `${8 + Math.random() * 8}px`;
+        el.style.backgroundColor = colors[i % colors.length];
+        el.style.animationDuration = `${1.5 + Math.random() * 1.1}s`;
+        el.style.animationDelay = `${Math.random() * 0.25}s`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2900);
+      }
+    }
+
+    function renderPomeCompanionBar(customCheer = null) {
+      const g = ensurePomeGameState();
+      const acc = POME_ACCESSORIES.find(a => a.id === g.accessory) || POME_ACCESSORIES[0];
+      const level = Math.floor((g.treats || 0) / 20) + 1;
+
+      const av = document.getElementById('pomeAvatarBadge');
+      const lv = document.getElementById('pomeLevelBadge');
+      const tr = document.getElementById('pomeTreatsBadge');
+      const st = document.getElementById('pomeStreakBadge');
+      const snd = document.getElementById('btnPomeSoundToggle');
+      const comboEl = document.getElementById('pomeComboBadge');
+      const cheerEl = document.getElementById('pomeCheerText');
+      const runnerEl = document.getElementById('puppyRunner');
+      const timerEl = document.getElementById('pomeSprintTimer');
+      const toggleSprintEl = document.getElementById('btnPomeSprintToggle');
+
+      if (av) av.textContent = `🐶${acc.icon}`;
+      if (lv) lv.textContent = `Lv.${level}`;
+      if (tr) tr.textContent = `🦴 ${g.treats}`;
+      if (st) st.textContent = `🔥 ${g.streakDays} วัน`;
+      if (snd) snd.textContent = g.soundOn ? '🔊' : '🔇';
+      if (customCheer && cheerEl) cheerEl.textContent = customCheer;
+
+      if (comboEl) {
+        if (pomeComboCount >= 2) {
+          comboEl.textContent = `🔥 Combo x${pomeComboCount}`;
+          comboEl.classList.remove('hidden');
+          comboEl.classList.remove('pome-pop');
+          void comboEl.offsetWidth;
+          comboEl.classList.add('pome-pop');
+        } else {
+          comboEl.classList.add('hidden');
+        }
+      }
+
+      if (runnerEl) {
+        const total = state.paragraphs?.length || 0;
+        const doneCount = total ? state.paragraphs.filter(p => p.done).length : 0;
+        const pct = total ? Math.round((doneCount / total) * 100) : 0;
+        runnerEl.textContent = pct === 100 ? `🐶${acc.icon}🎉` : `🐕${acc.icon}`;
+      }
+
+      if (timerEl) {
+        const m = String(Math.floor(pomeSprint.remainingSec / 60)).padStart(2, '0');
+        const s = String(pomeSprint.remainingSec % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+      }
+      if (toggleSprintEl) {
+        toggleSprintEl.textContent = pomeSprint.running ? '⏸' : '▶';
+      }
+
+      const accListEl = document.getElementById('pomeAccessoryList');
+      if (accListEl) {
+        accListEl.innerHTML = POME_ACCESSORIES.map(a => {
+          const unlocked = g.treats >= a.cost;
+          const active = g.accessory === a.id;
+          return `
+            <button type="button" onclick="selectPomeAccessory('${a.id}')"
+              class="px-2 py-1.5 rounded-xl border text-left text-[11px] font-medium transition flex items-center justify-between gap-1 ${
+                active
+                  ? 'bg-amber-100 dark:bg-amber-900/50 border-amber-400 text-amber-900 dark:text-amber-200 font-bold'
+                  : unlocked
+                    ? 'bg-amber-50/50 dark:bg-slate-800 border-amber-200/70 dark:border-slate-700 hover:bg-amber-100/70'
+                    : 'opacity-55 bg-stone-100 dark:bg-slate-800/50 border-stone-200 dark:border-slate-700 cursor-not-allowed'
+              }">
+              <span>${a.icon || '🐶'} ${a.label}</span>
+              <span class="text-[10px]">${unlocked ? (active ? '✓' : 'ฟรี') : `🦴${a.cost}`}</span>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function togglePomeSound() {
+      const g = ensurePomeGameState();
+      g.soundOn = !g.soundOn;
+      saveState();
+      renderPomeCompanionBar();
+      if (g.soundOn) playPomeChime('done', 1);
+    }
+
+    function togglePomeAccessoryMenu(ev) {
+      if (ev) ev.stopPropagation();
+      const menu = document.getElementById('pomeAccessoryMenu');
+      if (!menu) return;
+      renderPomeCompanionBar();
+      menu.classList.toggle('hidden');
+    }
+
+    function selectPomeAccessory(id) {
+      const g = ensurePomeGameState();
+      const acc = POME_ACCESSORIES.find(a => a.id === id);
+      if (!acc) return;
+      if (g.treats < acc.cost) {
+        showToast(`ต้องสะสมอีก ${acc.cost - g.treats} 🦴 เพื่อปลดล็อก "${acc.label}"`);
+        return;
+      }
+      g.accessory = acc.id;
+      saveState();
+      renderPomeCompanionBar(`🐶 น้องปอมใส่ "${acc.label}" แล้ว น่ารักมั้ยครับมามี๊!`);
+      document.getElementById('pomeAccessoryMenu')?.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (ev) => {
+      const menu = document.getElementById('pomeAccessoryMenu');
+      const btn = document.getElementById('btnPomeDress');
+      if (menu && !menu.classList.contains('hidden') && !menu.contains(ev.target) && ev.target !== btn) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    function setPomeSprintMins(val) {
+      const mins = Math.max(1, Number(val) || 10);
+      pomeSprint.mins = mins;
+      if (!pomeSprint.running) {
+        pomeSprint.remainingSec = mins * 60;
+        pomeSprint.doneInSprint = 0;
+        renderPomeCompanionBar();
+      }
+    }
+
+    function togglePomeSprint() {
+      if (pomeSprint.running) {
+        clearInterval(pomeSprint.intervalId);
+        pomeSprint.intervalId = null;
+        pomeSprint.running = false;
+        renderPomeCompanionBar();
+        return;
+      }
+      if (pomeSprint.remainingSec <= 0) {
+        pomeSprint.remainingSec = pomeSprint.mins * 60;
+        pomeSprint.doneInSprint = 0;
+      }
+      pomeSprint.running = true;
+      pomeSprint.intervalId = setInterval(() => {
+        pomeSprint.remainingSec = Math.max(0, pomeSprint.remainingSec - 1);
+        if (pomeSprint.remainingSec === 0) {
+          clearInterval(pomeSprint.intervalId);
+          pomeSprint.intervalId = null;
+          pomeSprint.running = false;
+          playPomeChime('sprint', 1);
+          const countMsg = pomeSprint.doneInSprint;
+          renderPomeCompanionBar(`⏰ ครบ Sprint ${pomeSprint.mins} นาทีแล้ว! เก็บไปได้ ${countMsg} ชุด 🦴`);
+          showToast(`⏰ ครบ Sprint ${pomeSprint.mins} นาที! เก็บได้ ${countMsg} ชุด 🐶🎉`);
+        } else {
+          renderPomeCompanionBar();
+        }
+      }, 1000);
+      renderPomeCompanionBar(`🏃 เริ่ม Sprint ${pomeSprint.mins} นาที! ลุยเลยมามี๊`);
+    }
+
+    function resetPomeSprint() {
+      if (pomeSprint.intervalId) clearInterval(pomeSprint.intervalId);
+      pomeSprint.intervalId = null;
+      pomeSprint.running = false;
+      pomeSprint.remainingSec = pomeSprint.mins * 60;
+      pomeSprint.doneInSprint = 0;
+      renderPomeCompanionBar();
+    }
+
+    function onParagraphCompletedReward(doneCount, total, p) {
+      const g = ensurePomeGameState();
+      const today = pomeLocalDateKey(0);
+      const yesterday = pomeLocalDateKey(-1);
+
+      if (g.lastActiveDate !== today) {
+        g.streakDays = (g.lastActiveDate === yesterday) ? (g.streakDays + 1) : 1;
+        g.lastActiveDate = today;
+      }
+      g.todayDone = (g.todayDone || 0) + 1;
+
+      const now = Date.now();
+      pomeComboCount = (now - pomeLastDoneAt <= 45000) ? (pomeComboCount + 1) : 1;
+      pomeLastDoneAt = now;
+      if (pomeComboCount > (g.bestCombo || 0)) g.bestCombo = pomeComboCount;
+
+      clearTimeout(pomeComboTimer);
+      pomeComboTimer = setTimeout(() => {
+        pomeComboCount = 0;
+        renderPomeCompanionBar();
+      }, 45000);
+
+      if (pomeSprint.running) pomeSprint.doneInSprint++;
+
+      let gained = 0;
+      if (!p.rewarded) {
+        p.rewarded = true;
+        gained = pomeComboCount >= 10 ? 3 : (pomeComboCount >= 5 ? 2 : 1);
+        g.treats += gained;
+      }
+
+      const pct = total ? Math.round((doneCount / total) * 100) : 0;
+      let cheer = '';
+      if (doneCount === total && total > 0) {
+        cheer = `🎉 เย้! ครบทั้ง ${total} ชุดแล้ว น้องปอมภูมิใจที่สุด 🦴✨`;
+        playPomeChime('complete', pomeComboCount);
+        if (!pomeConfettiDone) {
+          pomeConfettiDone = true;
+          launchPomeConfetti();
+        }
+      } else {
+        pomeConfettiDone = false;
+        playPomeChime('done', pomeComboCount);
+        const remaining = total - doneCount;
+        if (remaining <= 3 && remaining > 0) {
+          cheer = `🏁 เหลืออีกแค่ ${remaining} ชุดเท่านั้น ฮึบๆ มามี๊!`;
+        } else if (pomeComboCount >= 5 && pomeComboCount % 5 === 0) {
+          cheer = `🔥 Combo x${pomeComboCount}! ลื่นมากเลยครับมามี๊ (+${gained} 🦴)`;
+        } else if (pct >= 50 && pct < 56) {
+          cheer = `🎯 เกินครึ่งทางแล้ว! (${doneCount}/${total}) สู้ต่ออีกนิดเดียว`;
+        } else {
+          const line = POME_CHEER_LINES[Math.floor(Math.random() * POME_CHEER_LINES.length)];
+          cheer = gained > 0 ? `${line} (+${gained} 🦴)` : line;
+        }
+      }
+      saveState();
+      renderPomeCompanionBar(cheer);
+    }
+
     function updateProgressUI() {
       const badge = document.getElementById('progressBadge');
       const jumpBtn = document.getElementById('jumpNextBtn');
@@ -1944,9 +2379,10 @@ ${contentBlock}
 
       bar.style.width = `${pct}%`;
       runner.style.left = `calc(${Math.min(pct, 96)}% )`;
-      runner.textContent = pct === 100 ? '🐶🎉' : '🐕';
+      renderPomeCompanionBar();
 
       if (doneCount < total) {
+        pomeConfettiDone = false;
         jumpBtn.classList.remove('hidden');
       } else {
         jumpBtn.classList.add('hidden');
@@ -1963,15 +2399,21 @@ ${contentBlock}
         p.final = curTa.value;
       }
       p.done = !p.done;
-      saveState();
+      if (p.done) {
+        const total = state.paragraphs.length;
+        const doneCount = state.paragraphs.filter(x => x.done).length;
+        onParagraphCompletedReward(doneCount, total, p);
+      } else {
+        saveState();
+      }
       updateProgressUI();
 
       const card = document.getElementById(`row-${idx}`);
       const btn = document.getElementById(`done-btn-${idx}`);
       if (p.done) {
-        card.classList.add('dm-row-done', 'border-emerald-400', 'opacity-85');
+        card.classList.add('pome-row-done', 'dm-row-done', 'opacity-95');
         card.classList.remove('border-amber-200/80');
-        btn.className = 'px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm';
+        btn.className = 'pome-done-btn-on px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm';
         btn.innerHTML = '🐾 เสร็จแล้ว!';
         if (advanceOnDone) {
           const nextIdx = idx + 1;
@@ -1982,7 +2424,7 @@ ${contentBlock}
           }
         }
       } else {
-        card.classList.remove('dm-row-done', 'border-emerald-400', 'opacity-85');
+        card.classList.remove('pome-row-done', 'dm-row-done', 'opacity-95');
         card.classList.add('border-amber-200/80');
         btn.className = 'dm-select px-4 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-amber-50 text-stone-600 text-xs sm:text-sm font-medium transition';
         btn.innerHTML = '☐ ยังไม่เสร็จ';
@@ -2256,9 +2698,9 @@ ${contentBlock}
         const ai2Tag = p.ai2Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-emerald-200/70 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200">รวม ${p.ai2Merged} บรรทัด</span>` : '';
         const ai3Tag = p.ai3Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-sky-200/70 dark:bg-sky-900/70 text-sky-900 dark:text-sky-200">รวม ${p.ai3Merged} บรรทัด</span>` : '';
 
-        const doneCardClass = p.done ? 'dm-row-done border-emerald-400 opacity-85' : 'border-amber-200/80';
+        const doneCardClass = p.done ? 'pome-row-done dm-row-done opacity-95' : 'border-amber-200/80';
         const doneBtnClass = p.done
-          ? 'px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm'
+          ? 'pome-done-btn-on px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm'
           : 'dm-select px-4 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-amber-50 text-stone-600 text-xs sm:text-sm font-medium transition';
         const doneBtnText = p.done ? '🐾 เสร็จแล้ว!' : '☐ ยังไม่เสร็จ';
 
