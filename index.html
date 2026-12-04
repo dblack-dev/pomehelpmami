@@ -42,8 +42,10 @@
     html.dark .dm-diff-1 { background-color: rgba(245, 158, 11, 0.28) !important; color: #fef3c7 !important; }
     html.dark .dm-diff-2 { background-color: rgba(16, 185, 129, 0.28) !important; color: #d1fae5 !important; }
     html.dark .dm-diff-3 { background-color: rgba(14, 165, 233, 0.28) !important; color: #e0f2fe !important; }
-    html.dark .dm-row-done { border-color: #065f46 !important; }
-    html.dark .dm-row-done .dm-card-header { background-color: #064e3b !important; }
+    .dm-row-done { border-color: #85CED1 !important; }
+    .dm-row-done .dm-card-header { background-color: rgba(133, 206, 209, 0.24) !important; }
+    html.dark .dm-row-done { border-color: #85CED1 !important; }
+    html.dark .dm-row-done .dm-card-header { background-color: rgba(133, 206, 209, 0.2) !important; }
     html.dark .dm-progress-track { background-color: #1e293b !important; }
     #workspace textarea,
     #workspace input[type="text"] {
@@ -1279,6 +1281,7 @@ ${contentBlock}
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button id="btnSendSummaryToShelf" type="button" onclick="sendSummaryToPeachzShelf()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium transition" title="ส่งสรุปนี้กลับไปเก็บใน เรื่องย่อ / ข้อมูลประจำตอน ของ Peachz Shelf">📚 ส่งเก็บเข้า Shelf</button>
+              <button id="btnSendSummaryToPHaus" type="button" onclick="sendSummaryToPeachzHaus()" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-medium transition" title="ส่งสรุปนี้เข้า เรื่องย่อรายบท ในแอป Peachz Haus">🍑 ส่งย่อ P-Haus</button>
               <button onclick="copySummaryText()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition">📋 คัดลอกสรุป</button>
               <button onclick="clearSummaryResult()" class="text-xs text-stone-400 hover:text-rose-500 px-2 py-0.5 rounded">✕ ปิด</button>
             </div>
@@ -1959,44 +1962,6 @@ ${contentBlock}
       }
     }
 
-    function launchDoneConfetti(anchorEl) {
-      try {
-        const rect = anchorEl?.getBoundingClientRect?.();
-        const originX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-        const originY = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
-        const colors = ['#f97316', '#facc15', '#10b981', '#38bdf8', '#f472b6', '#a855f7'];
-        const count = 22;
-        for (let i = 0; i < count; i++) {
-          const dot = document.createElement('span');
-          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-          const dist = 36 + Math.random() * 58;
-          const dx = Math.cos(angle) * dist;
-          const dy = Math.sin(angle) * dist - 18;
-          const size = 5 + Math.floor(Math.random() * 5);
-          dot.style.cssText = `
-            position: fixed;
-            left: ${originX}px;
-            top: ${originY}px;
-            width: ${size}px;
-            height: ${size}px;
-            background: ${colors[i % colors.length]};
-            border-radius: ${i % 3 === 0 ? '9999px' : '2px'};
-            pointer-events: none;
-            z-index: 9999;
-            transform: translate(-50%, -50%) scale(1);
-            opacity: 1;
-            transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1), opacity 700ms ease-out;
-          `;
-          document.body.appendChild(dot);
-          requestAnimationFrame(() => {
-            dot.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px)) rotate(${Math.round(Math.random() * 320)}deg) scale(0.4)`;
-            dot.style.opacity = '0';
-          });
-          setTimeout(() => dot.remove(), 750);
-        }
-      } catch (_) {}
-    }
-
     let lastAutoFocusToken = 0;
 
     function toggleDone(idx, advanceOnDone = false) {
@@ -2013,10 +1978,9 @@ ${contentBlock}
       const card = document.getElementById(`row-${idx}`);
       const btn = document.getElementById(`done-btn-${idx}`);
       if (p.done) {
-        launchDoneConfetti(btn);
-        card.classList.add('dm-row-done', 'border-emerald-400', 'opacity-85');
+        card.classList.add('dm-row-done', 'border-[#85CED1]', 'opacity-85');
         card.classList.remove('border-amber-200/80');
-        btn.className = 'px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm';
+        btn.className = 'px-4 py-1.5 rounded-xl bg-[#85CED1] hover:bg-[#70bfc3] text-slate-900 text-xs sm:text-sm font-semibold transition shadow-sm';
         btn.innerHTML = '🐾 เสร็จแล้ว!';
         if (advanceOnDone) {
           const nextIdx = idx + 1;
@@ -2027,7 +1991,7 @@ ${contentBlock}
           }
         }
       } else {
-        card.classList.remove('dm-row-done', 'border-emerald-400', 'opacity-85');
+        card.classList.remove('dm-row-done', 'border-[#85CED1]', 'opacity-85');
         card.classList.add('border-amber-200/80');
         btn.className = 'dm-select px-4 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-amber-50 text-stone-600 text-xs sm:text-sm font-medium transition';
         btn.innerHTML = '☐ ยังไม่เสร็จ';
@@ -2329,9 +2293,9 @@ ${contentBlock}
         const ai2Tag = p.ai2Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-emerald-200/70 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200">รวม ${p.ai2Merged} บรรทัด</span>` : '';
         const ai3Tag = p.ai3Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-sky-200/70 dark:bg-sky-900/70 text-sky-900 dark:text-sky-200">รวม ${p.ai3Merged} บรรทัด</span>` : '';
 
-        const doneCardClass = p.done ? 'dm-row-done border-emerald-400 opacity-85' : 'border-amber-200/80';
+        const doneCardClass = p.done ? 'dm-row-done border-[#85CED1] opacity-85' : 'border-amber-200/80';
         const doneBtnClass = p.done
-          ? 'px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm'
+          ? 'px-4 py-1.5 rounded-xl bg-[#85CED1] hover:bg-[#70bfc3] text-slate-900 text-xs sm:text-sm font-semibold transition shadow-sm'
           : 'dm-select px-4 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-amber-50 text-stone-600 text-xs sm:text-sm font-medium transition';
         const doneBtnText = p.done ? '🐾 เสร็จแล้ว!' : '☐ ยังไม่เสร็จ';
 
@@ -2404,6 +2368,9 @@ ${contentBlock}
                   <button type="button" onmousedown="event.preventDefault()" onclick="askAdvisor(${idx})" id="adv-btn-${idx}" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1">
                     🐶 ให้ผู้ช่วย Mix &amp; แนะนำคำ
                   </button>
+                  <button type="button" onmousedown="event.preventDefault()" onclick="askLiteralSource(${idx})" id="lit-btn-${idx}" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1" title="ให้ AI แปลต้นฉบับแบบตรงตัวเพื่อเช็กความหมายเดิม">
+                    🔍 ต้นฉบับแปลว่า
+                  </button>
                   <button type="button" onmousedown="event.preventDefault()" onclick="openAdvisorChatBox(${idx})" class="dm-select px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 dark:text-purple-300 text-xs font-semibold transition flex items-center gap-1">
                     💬 คุยปรึกษาพี่ตูบ
                   </button>
@@ -2415,6 +2382,9 @@ ${contentBlock}
 
               <div id="adv-box-${idx}">
                 ${renderAdvisorBoxHtml(p, idx, fontClass)}
+              </div>
+              <div id="lit-box-${idx}">
+                ${renderLiteralBoxHtml(p, idx, fontClass)}
               </div>
 
               <textarea
@@ -3762,6 +3732,129 @@ ${prevAdvisorInfo}${nextPara}${historyText}
         title: 'ตอนที่แปลจากพี่ตูบ',
         defaultToast: 'ส่งข้อความไป Peachz Haus Studio แล้ว'
       });
+    }
+
+    function sendSummaryToPeachzHaus() {
+      const sr = state.summaryResult;
+      if (!sr) {
+        showToast('ยังไม่มีสรุปจากพี่ตูบให้ส่งครับ');
+        return;
+      }
+      const overview = String(sr.overview || '').trim();
+      const rawFallback = String(sr.raw || '').trim();
+      const summaryText = overview || rawFallback;
+      if (!summaryText) {
+        showToast('ยังไม่มีเนื้อหาสรุปให้ส่งครับ');
+        return;
+      }
+      const ref = (state && state.lastShelfRef) || {};
+      const chapterLabel = ref.chapterOrder ? `บทที่ ${ref.chapterOrder}` : '';
+      const chapterTitle = String(ref.chapterTitle || '').trim();
+      const title = chapterTitle || chapterLabel || 'สรุปจากพี่ตูบ';
+      try {
+        localStorage.setItem('peachz_suite_handoff_v1', JSON.stringify({
+          target: 'peachz-pwa',
+          kind: 'chapter-summary',
+          sourceApp: 'น้องหมาช่วยแปล (สรุปพี่ตูบ)',
+          title,
+          chapterLabel,
+          chapterTitle,
+          content: summaryText,
+          createdAt: Date.now()
+        }));
+      } catch (err) {
+        console.error('Handoff write failed:', err);
+        showToast('บันทึกข้อมูลส่งต่อไม่สำเร็จ กรุณาลองคัดลอกแทนครับ');
+        return;
+      }
+      dispatchSuiteHandoff('peachz-pwa', 'https://dblack-dev.github.io/peachz-haus/?handoff=1', 'peachz_haus_tab', (status) => {
+        if (status === 'focused') {
+          showToast('ส่งเรื่องย่อไป Peachz Haus แล้ว · สลับไปแท็บที่เปิดค้างไว้ให้แล้ว ✨');
+        } else if (status === 'already_open') {
+          showToast('ส่งเรื่องย่อไปแท็บ Peachz Haus ที่เปิดอยู่แล้ว · กดรับเข้าเรื่องย่อรายบทได้เลย 🔔');
+        } else if (status === 'blocked') {
+          showToast('เตรียมข้อมูลเรื่องย่อแล้ว · คลิกสลับไปแท็บ Peachz Haus เพื่อรับเข้าเรื่องย่อรายบทได้เลย');
+        } else {
+          showToast('ส่งเรื่องย่อไป Peachz Haus แล้ว 🍑');
+        }
+      });
+    }
+
+    function renderLiteralBoxHtml(p, idx, fontClass = '') {
+      const text = String(p?.literalSource || '').trim();
+      if (!text) return '';
+      return `
+        <div class="mt-2 rounded-xl border border-sky-200 dark:border-sky-800/80 bg-sky-50/90 dark:bg-sky-950/30 p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-sky-800 dark:text-sky-300">🔍 ต้นฉบับแปลตรงตัว</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onmousedown="event.preventDefault()" onclick="copyLiteralSource(${idx})" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-700 text-[11px] font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 transition">📋 คัดลอก</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="closeLiteralSource(${idx})" class="text-[11px] text-stone-400 hover:text-rose-500 px-1.5 py-0.5 rounded">✕ ปิด</button>
+            </div>
+          </div>
+          <div class="text-xs sm:text-sm text-stone-800 dark:text-stone-200 whitespace-pre-wrap leading-relaxed ${fontClass}">${escapeHtml(text)}</div>
+        </div>
+      `;
+    }
+
+    async function askLiteralSource(idx) {
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      const src = String(p.source || '').trim();
+      if (!src) {
+        showToast('ชุดนี้ไม่มีข้อความต้นฉบับให้แปลตรงตัวครับ');
+        return;
+      }
+      if (!state.advisor?.apiKey) {
+        showToast('กรุณาใส่ Gemini API Key ในส่วน "ตั้งค่าผู้ช่วยพี่ตูบ" ก่อนนะครับ 🔑');
+        return;
+      }
+      const btn = document.getElementById(`lit-btn-${idx}`);
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '⏳ กำลังแปลตรงตัว...';
+      }
+      try {
+        const prompt = `คุณคือผู้เชี่ยวชาญการแปลภาษาจีน/อังกฤษเป็นภาษาไทยแบบตรงตัว (Literal Translation)
+จงแปล "ต้นฉบับ" ด้านล่างเป็นภาษาไทยแบบตรงตัวที่สุด รักษาโครงสร้างประโยค คำศัพท์ และความหมายเดิมทุกส่วน เพื่อใช้ตรวจสอบว่าต้นฉบับแปลตรงๆ ว่าอะไร (ไม่ต้องเกลาสำนวนให้สวย ไม่ต้องแต่งเพิ่ม)
+หากมีคำศัพท์เฉพาะ สำนวน หรือคำที่อาจตีความได้หลายแบบ ให้วงเล็บคำอธิบายสั้นๆ ต่อท้ายได้
+
+ต้นฉบับ:
+${src}`;
+        const res = await callRawLLM(prompt, { temperature: 0.2, maxTokens: 2048 });
+        p.literalSource = String(res || '').trim();
+        saveState();
+        const box = document.getElementById(`lit-box-${idx}`);
+        if (box) {
+          const fontClass = state.fontFamily === 'sarabun' ? 'font-sarabun' : (state.fontFamily === 'noto' ? 'font-noto' : '');
+          box.innerHTML = renderLiteralBoxHtml(p, idx, fontClass);
+        }
+        showToast('แปลต้นฉบับแบบตรงตัวเสร็จแล้ว 🔍');
+      } catch (err) {
+        console.error('Literal translation error:', err);
+        showToast(`แปลตรงตัวไม่สำเร็จ: ${err.message || 'ลองใหม่อีกครั้ง'}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml || '🔍 ต้นฉบับแปลว่า';
+        }
+      }
+    }
+
+    function copyLiteralSource(idx) {
+      const text = String(state.paragraphs?.[idx]?.literalSource || '').trim();
+      if (!text) return;
+      navigator.clipboard?.writeText(text).then(() => showToast('คัดลอกคำแปลตรงตัวแล้ว 📋')).catch(() => showToast('คัดลอกไม่สำเร็จ'));
+    }
+
+    function closeLiteralSource(idx) {
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      p.literalSource = '';
+      saveState();
+      const box = document.getElementById(`lit-box-${idx}`);
+      if (box) box.innerHTML = '';
     }
 
     function sendSlotToPeachzHaus(slot) {
