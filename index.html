@@ -2368,7 +2368,7 @@ ${contentBlock}
                   <button type="button" onmousedown="event.preventDefault()" onclick="askAdvisor(${idx})" id="adv-btn-${idx}" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1">
                     🐶 ให้ผู้ช่วย Mix &amp; แนะนำคำ
                   </button>
-                  <button type="button" onmousedown="event.preventDefault()" onclick="askLiteralSource(${idx})" id="lit-btn-${idx}" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1" title="ให้ AI แปลต้นฉบับแบบตรงตัวเพื่อเช็กความหมายเดิม">
+                  <button type="button" onmousedown="event.preventDefault()" onclick="askLiteralSource(${idx})" id="lit-btn-${idx}" class="px-2.5 py-1 rounded-lg bg-[#F7CAC9] hover:bg-[#eeb8b7] text-slate-900 border border-[#e3a8a7] text-xs font-semibold shadow-sm transition flex items-center gap-1" title="ให้ AI แปลต้นฉบับแบบตรงตัวแยกทีละส่วนเพื่อเช็กความหมายเดิม">
                     🔍 ต้นฉบับแปลว่า
                   </button>
                   <button type="button" onmousedown="event.preventDefault()" onclick="openAdvisorChatBox(${idx})" class="dm-select px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 dark:text-purple-300 text-xs font-semibold transition flex items-center gap-1">
@@ -2434,6 +2434,7 @@ ${contentBlock}
       cur.final = joinNonEmpty(cur.final, nxt.final);
       cur.done = cur.done && nxt.done;
       cur.advisorResult = null;
+      cur.literalSource = null;
       cur.advisorChat = [];
       cur.chatOpen = false;
       cur.ai1Merged = (cur.ai1Merged || 0) + (nxt.ai1Merged || 0);
@@ -3780,19 +3781,65 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       });
     }
 
+    function normalizeLiteralSegments(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) {
+        return raw
+          .map(item => {
+            if (typeof item === 'string') return { source: '', literal: item.trim(), note: '' };
+            if (!item || typeof item !== 'object') return null;
+            return {
+              source: String(item.source || item.orig || '').trim(),
+              literal: String(item.literal || item.translation || item.th || item.text || '').trim(),
+              note: String(item.note || item.explain || '').trim()
+            };
+          })
+          .filter(x => x && (x.literal || x.source));
+      }
+      const str = String(raw).trim();
+      if (!str) return [];
+      const cleaned = str.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(cleaned);
+          const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.segments) ? parsed.segments : null);
+          if (arr) {
+            const norm = normalizeLiteralSegments(arr);
+            if (norm.length > 0) return norm;
+          }
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const vals = Object.values(parsed).filter(v => typeof v === 'string' && v.trim());
+            if (vals.length > 0) {
+              return vals.flatMap(v => v.split(/\r?\n+/)).map(s => s.trim()).filter(Boolean).map(s => ({ source: '', literal: s, note: '' }));
+            }
+          }
+        } catch (_) {}
+      }
+      return cleaned.split(/\r?\n+/).map(s => s.trim()).filter(Boolean).map(s => ({ source: '', literal: s, note: '' }));
+    }
+
     function renderLiteralBoxHtml(p, idx, fontClass = '') {
-      const text = String(p?.literalSource || '').trim();
-      if (!text) return '';
+      const segments = normalizeLiteralSegments(p?.literalSource);
+      if (segments.length === 0) return '';
+      const textCls = fontClass || state.fontSize || 'text-base';
+      const rowsHtml = segments.map((seg, sIdx) => `
+        <div class="rounded-lg bg-white/85 dark:bg-slate-900/60 border border-[#F7CAC9]/70 dark:border-[#F7CAC9]/25 px-3 py-2 space-y-1">
+          ${seg.source ? `<div class="text-[11px] text-stone-500 dark:text-stone-400 leading-snug"><span class="font-semibold text-stone-400 dark:text-stone-500 mr-1">${sIdx + 1}.</span>${escapeHtml(seg.source)}</div>` : ''}
+          <div class="${textCls} text-stone-900 dark:text-stone-100 leading-relaxed whitespace-pre-wrap">${!seg.source ? `<span class="text-xs font-semibold text-rose-500 dark:text-[#F7CAC9] mr-1.5">${sIdx + 1}.</span>` : ''}${escapeHtml(seg.literal)}</div>
+          ${seg.note ? `<div class="text-[11px] text-rose-700 dark:text-[#F7CAC9] leading-snug">💡 ${escapeHtml(seg.note)}</div>` : ''}
+        </div>
+      `).join('');
+
       return `
-        <div class="mt-2 rounded-xl border border-sky-200 dark:border-sky-800/80 bg-sky-50/90 dark:bg-sky-950/30 p-3 space-y-1.5">
+        <div class="mt-2 mb-3 rounded-xl border border-[#F7CAC9] dark:border-[#F7CAC9]/40 bg-[#F7CAC9]/20 dark:bg-[#F7CAC9]/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold text-sky-800 dark:text-sky-300">🔍 ต้นฉบับแปลตรงตัว</span>
+            <span class="text-[11px] font-bold text-rose-900 dark:text-[#F7CAC9]">🔍 ต้นฉบับแปลตรงตัว (แยกทีละส่วน · ${segments.length} ส่วน)</span>
             <div class="flex items-center gap-1.5">
-              <button type="button" onmousedown="event.preventDefault()" onclick="copyLiteralSource(${idx})" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-700 text-[11px] font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 transition">📋 คัดลอก</button>
-              <button type="button" onmousedown="event.preventDefault()" onclick="closeLiteralSource(${idx})" class="text-[11px] text-stone-400 hover:text-rose-500 px-1.5 py-0.5 rounded">✕ ปิด</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="copyLiteralSource(${idx})" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-[#F7CAC9] dark:border-[#F7CAC9]/40 text-[11px] font-medium text-rose-900 dark:text-[#F7CAC9] hover:bg-[#F7CAC9]/30 transition">📋 คัดลอก</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="closeLiteralSource(${idx})" class="text-[11px] text-stone-500 hover:text-rose-600 dark:text-stone-400 px-1.5 py-0.5 rounded">✕ ปิด</button>
             </div>
           </div>
-          <div class="text-xs sm:text-sm text-stone-800 dark:text-stone-200 whitespace-pre-wrap leading-relaxed ${fontClass}">${escapeHtml(text)}</div>
+          <div class="space-y-1.5">${rowsHtml}</div>
         </div>
       `;
     }
@@ -3806,7 +3853,8 @@ ${prevAdvisorInfo}${nextPara}${historyText}
         return;
       }
       if (!state.advisor?.apiKey) {
-        showToast('กรุณาใส่ Gemini API Key ในส่วน "ตั้งค่าผู้ช่วยพี่ตูบ" ก่อนนะครับ 🔑');
+        showToast('กรุณาใส่ API Key ใน "ตั้งค่าผู้ช่วย" ก่อนนะครับ 🔑');
+        if (typeof openAdvisorSettings === 'function') openAdvisorSettings();
         return;
       }
       const btn = document.getElementById(`lit-btn-${idx}`);
@@ -3816,21 +3864,52 @@ ${prevAdvisorInfo}${nextPara}${historyText}
         btn.innerHTML = '⏳ กำลังแปลตรงตัว...';
       }
       try {
-        const prompt = `คุณคือผู้เชี่ยวชาญการแปลภาษาจีน/อังกฤษเป็นภาษาไทยแบบตรงตัว (Literal Translation)
-จงแปล "ต้นฉบับ" ด้านล่างเป็นภาษาไทยแบบตรงตัวที่สุด รักษาโครงสร้างประโยค คำศัพท์ และความหมายเดิมทุกส่วน เพื่อใช้ตรวจสอบว่าต้นฉบับแปลตรงๆ ว่าอะไร (ไม่ต้องเกลาสำนวนให้สวย ไม่ต้องแต่งเพิ่ม)
-หากมีคำศัพท์เฉพาะ สำนวน หรือคำที่อาจตีความได้หลายแบบ ให้วงเล็บคำอธิบายสั้นๆ ต่อท้ายได้
+        const jsonPrompt = `คุณคือผู้เชี่ยวชาญการแปลภาษาจีน/อังกฤษเป็นภาษาไทยแบบตรงตัว (Literal Translation)
+จงแบ่งข้อความ "ต้นฉบับ" ด้านล่างออกเป็นส่วนๆ / วลี / ประโยคสั้นๆ ทีละท่อนตามลำดับ (ไม่รวมเป็นก้อนยาวก้อนเดียว) แล้วแปลตรงตัวทีละส่วนเพื่อใช้ตรวจสอบความหมายเดิมของต้นฉบับ (ไม่ต้องเกลาสำนวนให้สวย ไม่ต้องแต่งเพิ่ม)
+
+ตอบกลับเป็น JSON เท่านั้น ในรูปแบบ:
+{
+  "segments": [
+    { "source": "ต้นฉบับท่อนที่ 1", "literal": "คำแปลตรงตัวท่อนที่ 1", "note": "คำอธิบายศัพท์/สำนวนสั้นๆ (ถ้ามี ไม่มีใส่ค่าว่าง)" }
+  ]
+}
 
 ต้นฉบับ:
 ${src}`;
-        const res = await callRawLLM(prompt, { temperature: 0.2, maxTokens: 2048 });
-        p.literalSource = String(res || '').trim();
+        let segments = [];
+        try {
+          const raw = await callRawLLM(jsonPrompt);
+          const cleaned = String(raw || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+          const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            if (Array.isArray(parsed?.segments)) {
+              segments = normalizeLiteralSegments(parsed.segments);
+            }
+          }
+        } catch (_) {}
+
+        if (segments.length === 0) {
+          const plainPrompt = `จงแปล "ต้นฉบับ" ด้านล่างเป็นภาษาไทยแบบตรงตัวที่สุด โดยแบ่งแปลทีละประโยค/วลีสั้นๆ ขึ้นบรรทัดใหม่ทุกท่อน (ห้ามรวมเป็นย่อหน้ายาวก้อนเดียว ห้ามใส่ JSON หรือเครื่องหมาย \`\`\`):
+
+ต้นฉบับ:
+${src}`;
+          const plainRes = await callRawLLM(plainPrompt, { plainTextFallback: true });
+          segments = normalizeLiteralSegments(plainRes);
+        }
+
+        if (segments.length === 0) {
+          throw new Error('AI ไม่ได้ส่งคำแปลกลับมา');
+        }
+
+        p.literalSource = segments;
         saveState();
         const box = document.getElementById(`lit-box-${idx}`);
         if (box) {
-          const fontClass = state.fontFamily === 'sarabun' ? 'font-sarabun' : (state.fontFamily === 'noto' ? 'font-noto' : '');
+          const fontClass = state.fontSize || 'text-base';
           box.innerHTML = renderLiteralBoxHtml(p, idx, fontClass);
         }
-        showToast('แปลต้นฉบับแบบตรงตัวเสร็จแล้ว 🔍');
+        showToast(`แปลต้นฉบับแบบตรงตัวแยก ${segments.length} ส่วนเสร็จแล้ว 🔍`);
       } catch (err) {
         console.error('Literal translation error:', err);
         showToast(`แปลตรงตัวไม่สำเร็จ: ${err.message || 'ลองใหม่อีกครั้ง'}`);
@@ -3843,15 +3922,19 @@ ${src}`;
     }
 
     function copyLiteralSource(idx) {
-      const text = String(state.paragraphs?.[idx]?.literalSource || '').trim();
-      if (!text) return;
+      const segments = normalizeLiteralSegments(state.paragraphs?.[idx]?.literalSource);
+      if (segments.length === 0) return;
+      const text = segments.map((s, i) => {
+        const line = `${i + 1}. ${s.literal}${s.note ? ` (${s.note})` : ''}`;
+        return s.source ? `${s.source}\n${line}` : line;
+      }).join('\n\n');
       navigator.clipboard?.writeText(text).then(() => showToast('คัดลอกคำแปลตรงตัวแล้ว 📋')).catch(() => showToast('คัดลอกไม่สำเร็จ'));
     }
 
     function closeLiteralSource(idx) {
       const p = state.paragraphs?.[idx];
       if (!p) return;
-      p.literalSource = '';
+      p.literalSource = null;
       saveState();
       const box = document.getElementById(`lit-box-${idx}`);
       if (box) box.innerHTML = '';
