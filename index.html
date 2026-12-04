@@ -46,6 +46,11 @@
     .dm-row-done .dm-card-header { background-color: rgba(133, 206, 209, 0.24) !important; }
     html.dark .dm-row-done { border-color: #85CED1 !important; }
     html.dark .dm-row-done .dm-card-header { background-color: rgba(133, 206, 209, 0.2) !important; }
+    .pome-seg { cursor: pointer; border-radius: 0.25rem; transition: background-color 120ms ease, opacity 150ms ease; }
+    .pome-seg:hover { background-color: rgba(245, 158, 11, 0.14); }
+    html.dark .pome-seg:hover { background-color: rgba(148, 163, 184, 0.18); }
+    .pome-seg-struck { opacity: 0.32; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+    .pome-seg-struck:hover { opacity: 0.55; }
     html.dark .dm-progress-track { background-color: #1e293b !important; }
     #workspace textarea,
     #workspace input[type="text"] {
@@ -1785,6 +1790,9 @@ ${contentBlock}
       const ta = document.getElementById(`${field}-ta-${idx}`);
       if (!ta) return;
       state.paragraphs[idx][field] = ta.value;
+      if (state.paragraphs[idx]?.struck && state.paragraphs[idx].struck[field]) {
+        delete state.paragraphs[idx].struck[field];
+      }
       if (field !== 'source') recomputeSimilarities();
       saveState();
       renderWorkspace();
@@ -2289,6 +2297,13 @@ ${contentBlock}
           ? computeMultiDiffHtml([p.ai1 || '', p.ai2 || '', p.ai3 || ''], diffClasses)
           : [escapeHtml(p.ai1 || ''), escapeHtml(p.ai2 || ''), escapeHtml(p.ai3 || '')];
 
+        const struckMap = (p.struck && typeof p.struck === 'object') ? p.struck : {};
+        const hasStruck = hasAnyStruck(p);
+        ai1Html = ai1Html ? wrapClickableSegments(ai1Html, idx, 'ai1', struckMap.ai1, false) : '';
+        ai2Html = ai2Html ? wrapClickableSegments(ai2Html, idx, 'ai2', struckMap.ai2, false) : '';
+        ai3Html = ai3Html ? wrapClickableSegments(ai3Html, idx, 'ai3', struckMap.ai3, false) : '';
+        const sourceHtml = p.source ? wrapClickableSegments(escapeHtml(p.source), idx, 'source', struckMap.source, true) : '';
+
         const ai1Tag = p.ai1Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-amber-200/70 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200">รวม ${p.ai1Merged} บรรทัด</span>` : '';
         const ai2Tag = p.ai2Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-emerald-200/70 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200">รวม ${p.ai2Merged} บรรทัด</span>` : '';
         const ai3Tag = p.ai3Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-sky-200/70 dark:bg-sky-900/70 text-sky-900 dark:text-sky-200">รวม ${p.ai3Merged} บรรทัด</span>` : '';
@@ -2332,6 +2347,7 @@ ${contentBlock}
                 ${p.ai1 ? `<button onclick="pickTranslation(${idx}, 'ai1', 1)" data-ai-btn="1" title="คีย์ลัด: Alt + 1" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/60 hover:bg-amber-200 text-amber-800 dark:text-amber-200 font-medium transition">⬇️ ใช้ ${name1}</button>` : ''}
                 ${p.ai2 ? `<button onclick="pickTranslation(${idx}, 'ai2', 2)" data-ai-btn="2" title="คีย์ลัด: Alt + 2" class="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 hover:bg-emerald-200 text-emerald-800 dark:text-emerald-200 font-medium transition">⬇️ ใช้ ${name2}</button>` : ''}
                 ${p.ai3 ? `<button onclick="pickTranslation(${idx}, 'ai3', 3)" data-ai-btn="3" title="คีย์ลัด: Alt + 3" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/60 hover:bg-sky-200 text-sky-800 dark:text-sky-200 font-medium transition">⬇️ ใช้ ${name3}</button>` : ''}
+                <button id="clear-struck-btn-${idx}" type="button" onclick="clearRowStruck(${idx})" title="ล้างรอยขีดฆ่าทุกช่องในชุดนี้" class="${hasStruck ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition">↺ ล้างขีดฆ่า</button>
                 ${idx < totalRows - 1 ? `<button onclick="mergeWithNext(${idx})" title="รวมแถวนี้เข้ากับแถวถัดไป" class="dm-select px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-medium transition">🔗 รวมกับแถวถัดไป</button>` : ''}
               </div>
             </div>
@@ -2342,7 +2358,7 @@ ${contentBlock}
                   <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400">📄 ต้นฉบับ${p.sourceApprox ? ' (เทียบอัตโนมัติ)' : ' (แกนหลัก)'}:</span>
                   ${renderFieldControlsHtml(idx, 'source', totalRows)}
                 </div>
-                <div id="source-display-${idx}" class="${fontClass} leading-relaxed whitespace-pre-wrap">${p.source ? escapeHtml(p.source) : '<span class="italic text-stone-400">(ว่าง)</span>'}</div>
+                <div id="source-display-${idx}" class="${fontClass} leading-relaxed whitespace-pre-wrap select-text">${sourceHtml || '<span class="italic text-stone-400">(ว่าง)</span>'}</div>
                 <div id="source-edit-wrap-${idx}" class="hidden mt-1.5 flex flex-col gap-2">
                   <textarea id="source-ta-${idx}" oninput="autoGrowTextarea(this)" rows="2" class="dm-input auto-grow w-full p-2 text-sm border border-stone-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(p.source || '')}</textarea>
                   <div class="flex justify-end gap-2">
@@ -2435,6 +2451,7 @@ ${contentBlock}
       cur.done = cur.done && nxt.done;
       cur.advisorResult = null;
       cur.literalSource = null;
+      cur.struck = null;
       cur.advisorChat = [];
       cur.chatOpen = false;
       cur.ai1Merged = (cur.ai1Merged || 0) + (nxt.ai1Merged || 0);
@@ -3779,6 +3796,127 @@ ${prevAdvisorInfo}${nextPara}${historyText}
           showToast('ส่งเรื่องย่อไป Peachz Haus แล้ว 🍑');
         }
       });
+    }
+
+    function hasAnyStruck(p) {
+      if (!p || !p.struck || typeof p.struck !== 'object') return false;
+      return Object.values(p.struck).some(arr => Array.isArray(arr) && arr.length > 0);
+    }
+
+    function wrapClickableSegments(html, rowIdx, field, struckArr, isSource) {
+      if (!html) return '';
+      const struckSet = new Set(Array.isArray(struckArr) ? struckArr : []);
+      const tokens = html.split(/(<[^>]+>)/g);
+      const sepRe = isSource
+        ? /([，。！？；;!?]+(?:["”’」』》】\)])?|\.(?=\s|$)|,(?=\s)|\r?\n+)/g
+        : /([ \t]+(?!ๆ)|\r?\n+)/g;
+
+      let out = '';
+      let activeTag = '';
+      let segIdx = 0;
+      let segBuf = '';
+
+      const flushSeg = () => {
+        if (!segBuf || segBuf === activeTag) return;
+        const struckCls = struckSet.has(segIdx) ? ' pome-seg-struck' : '';
+        const closed = activeTag ? `${segBuf}</span>` : segBuf;
+        out += `<span class="pome-seg${struckCls}" data-seg-row="${rowIdx}" data-seg-field="${field}" data-seg-idx="${segIdx}" onclick="toggleStruckSegment(event, ${rowIdx}, '${field}', ${segIdx})">${closed}</span>`;
+        segIdx++;
+        segBuf = activeTag ? activeTag : '';
+      };
+
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        if (!tok) continue;
+        if (tok.startsWith('<')) {
+          if (/^<\/span/i.test(tok)) {
+            if (segBuf) segBuf += tok;
+            activeTag = '';
+          } else if (/^<span\b/i.test(tok)) {
+            activeTag = tok;
+            segBuf += tok;
+          } else {
+            segBuf += tok;
+          }
+          continue;
+        }
+
+        if (isSource) {
+          let last = 0;
+          sepRe.lastIndex = 0;
+          let m;
+          while ((m = sepRe.exec(tok)) !== null) {
+            const sep = m[0];
+            if (/^\r?\n+$/.test(sep)) {
+              const before = tok.slice(last, m.index);
+              if (before) segBuf += before;
+              flushSeg();
+              out += sep;
+            } else {
+              const chunk = tok.slice(last, m.index + sep.length);
+              if (chunk) segBuf += chunk;
+              flushSeg();
+            }
+            last = m.index + sep.length;
+          }
+          const tail = tok.slice(last);
+          if (tail) segBuf += tail;
+        } else {
+          let last = 0;
+          sepRe.lastIndex = 0;
+          let m;
+          while ((m = sepRe.exec(tok)) !== null) {
+            const before = tok.slice(last, m.index);
+            if (before) segBuf += before;
+            flushSeg();
+            out += m[0];
+            last = m.index + m[0].length;
+          }
+          const tail = tok.slice(last);
+          if (tail) segBuf += tail;
+        }
+      }
+      if (segBuf && segBuf !== activeTag) {
+        flushSeg();
+      }
+      return out;
+    }
+
+    function toggleStruckSegment(event, idx, field, segIdx) {
+      const sel = window.getSelection?.();
+      if (sel && !sel.isCollapsed && String(sel.toString()).trim().length > 0) return;
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      if (!p.struck || typeof p.struck !== 'object') p.struck = {};
+      const cur = Array.isArray(p.struck[field]) ? [...p.struck[field]] : [];
+      const pos = cur.indexOf(segIdx);
+      const nowStruck = pos === -1;
+      if (nowStruck) cur.push(segIdx);
+      else cur.splice(pos, 1);
+
+      if (cur.length > 0) p.struck[field] = cur;
+      else delete p.struck[field];
+      if (!hasAnyStruck(p)) p.struck = null;
+
+      if (event?.currentTarget) {
+        event.currentTarget.classList.toggle('pome-seg-struck', nowStruck);
+      }
+      const clearBtn = document.getElementById(`clear-struck-btn-${idx}`);
+      if (clearBtn) clearBtn.classList.toggle('hidden', !hasAnyStruck(p));
+      saveState();
+    }
+
+    function clearRowStruck(idx) {
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      p.struck = null;
+      document.querySelectorAll(`[data-seg-row="${idx}"].pome-seg-struck`).forEach(el => {
+        el.classList.remove('pome-seg-struck');
+      });
+      const clearBtn = document.getElementById(`clear-struck-btn-${idx}`);
+      if (clearBtn) clearBtn.classList.add('hidden');
+      saveState();
+      showToast(`ล้างรอยขีดฆ่าชุดที่ ${idx + 1} แล้ว`);
     }
 
     function normalizeLiteralLines(raw) {
