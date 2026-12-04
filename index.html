@@ -3816,9 +3816,15 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       const lines = normalizeLiteralLines(p?.literalSource);
       if (lines.length === 0) return '';
       const textCls = fontClass || state.fontSize || 'text-base';
-      const paragraphsHtml = lines
-        .map(line => `<p class="${textCls} text-stone-900 dark:text-stone-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(line)}</p>`)
-        .join('');
+      const rowsHtml = lines.map(line => {
+        const eqIdx = line.indexOf(' = ');
+        if (eqIdx > 0) {
+          const origPart = line.slice(0, eqIdx).trim();
+          const transPart = line.slice(eqIdx + 3).trim();
+          return `<div class="${textCls} leading-relaxed whitespace-pre-wrap"><span class="text-stone-600 dark:text-stone-300 font-medium">${escapeHtml(origPart)}</span> <span class="text-rose-500 dark:text-[#F7CAC9] font-bold mx-0.5">=</span> <span class="text-stone-900 dark:text-stone-100">${escapeHtml(transPart)}</span></div>`;
+        }
+        return `<div class="${textCls} text-stone-900 dark:text-stone-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(line)}</div>`;
+      }).join('');
 
       return `
         <div class="mt-2 mb-3 rounded-xl border border-[#F7CAC9] dark:border-[#F7CAC9]/40 bg-[#F7CAC9]/20 dark:bg-[#F7CAC9]/10 p-3 space-y-2">
@@ -3829,7 +3835,7 @@ ${prevAdvisorInfo}${nextPara}${historyText}
               <button type="button" onmousedown="event.preventDefault()" onclick="closeLiteralSource(${idx})" class="text-[11px] text-stone-500 hover:text-rose-600 dark:text-stone-400 px-1.5 py-0.5 rounded">✕ ปิด</button>
             </div>
           </div>
-          <div class="space-y-2">${paragraphsHtml}</div>
+          <div class="space-y-1.5">${rowsHtml}</div>
         </div>
       `;
     }
@@ -3855,12 +3861,23 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       }
       try {
         const prompt = `คุณคือผู้เชี่ยวชาญการแปลภาษาจีน/อังกฤษเป็นภาษาไทยแบบตรงตัว (Literal Translation)
-จงแปล "ต้นฉบับ" ด้านล่างเป็นภาษาไทยแบบตรงตัวที่สุด รักษาความหมายเดิมทุกคำเพื่อใช้ตรวจสอบว่าต้นฉบับแปลตรงๆ ว่าอะไร (ไม่ต้องเกลาสำนวนให้สวย ไม่ต้องแต่งเพิ่ม)
+จงแบ่งข้อความ "ต้นฉบับ" ด้านล่างออกเป็นท่อนสั้นๆ ทีละอนุประโยค/วรรค แล้วแปลตรงตัวทีละบรรทัดตามรูปแบบนี้เท่านั้น:
 
-กติกาการแสดงผล:
-- แบ่งแปลเป็นท่อนๆ ทีละประโยคสั้นๆ โดยขึ้นบรรทัดใหม่เว้นวรรคระหว่างแต่ละประโยค/ท่อน ห้ามเขียนรวมติดกันเป็นย่อหน้ายาวก้อนเดียว
-- ตอบเฉพาะคำแปลภาษาไทยเท่านั้น ไม่ต้องใส่ข้อความต้นฉบับภาษาต่างประเทศ ไม่ต้องใส่เลขข้อ 1. 2. 3. ไม่ต้องใส่กรอบหรือ JSON หรือเครื่องหมาย \`\`\`
-- หากมีคำศัพท์หรือสำนวนเฉพาะที่ควรรู้ความหมายตรงตัว ให้วงเล็บสั้นๆ ต่อท้ายในประโยคนั้นได้เลย
+ต้นฉบับท่อนที่ 1 = "คำแปลตรงตัวท่อนที่ 1"
+ต้นฉบับท่อนที่ 2 = "คำแปลตรงตัวท่อนที่ 2" หรือ "อีกความหมายหนึ่ง" (กรณีมีคำแปลตรงตัวได้มากกว่า 1 แบบ)
+
+ตัวอย่างรูปแบบคำตอบที่ต้องการ:
+俞風城跟沒看見似的 = "อวี๋เฟิงเฉิงทำราวกับมองไม่เห็น"
+一點兒不客氣地過來了 = "เดินเข้ามาอย่างไม่เกรงใจแม้แต่น้อย"
+他搓了搓手 = "เขาถูมือไปมา" หรือ "ถูมือเข้าหากัน"
+學着馮東元的樣子 = "เลียนแบบท่าทางของเฝิงตงหยวน"
+一把捏住了白新羽的大腿 = "แล้วคว้าหมับเข้าที่ต้นขาของไป๋ซินอวี่เต็มแรง"
+
+กติกา:
+- หนึ่งท่อนต่อหนึ่งบรรทัด ใช้เครื่องหมาย = คั่นระหว่างต้นฉบับกับคำแปลในเครื่องหมายคำพูด "..."
+- แปลตรงตัวตามความหมายเดิมเพื่อใช้ตรวจสอบ ไม่แต่งเพิ่ม
+- ห้ามใส่เลขข้อ 1. 2. 3. ห้ามใส่หัวข้อหรือคำเกริ่นนำ ห้ามใส่ JSON หรือเครื่องหมาย \`\`\`
+- แปลให้ครบทุกท่อนของต้นฉบับตามลำดับ
 
 ต้นฉบับ:
 ${src}`;
@@ -3870,7 +3887,7 @@ ${src}`;
           throw new Error('AI ไม่ได้ส่งคำแปลกลับมา');
         }
 
-        p.literalSource = lines.join('\n\n');
+        p.literalSource = lines.join('\n');
         saveState();
         const box = document.getElementById(`lit-box-${idx}`);
         if (box) {
@@ -3892,7 +3909,7 @@ ${src}`;
     function copyLiteralSource(idx) {
       const lines = normalizeLiteralLines(state.paragraphs?.[idx]?.literalSource);
       if (lines.length === 0) return;
-      navigator.clipboard?.writeText(lines.join('\n\n')).then(() => showToast('คัดลอกคำแปลตรงตัวแล้ว 📋')).catch(() => showToast('คัดลอกไม่สำเร็จ'));
+      navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast('คัดลอกคำแปลตรงตัวแล้ว 📋')).catch(() => showToast('คัดลอกไม่สำเร็จ'));
     }
 
     function closeLiteralSource(idx) {
