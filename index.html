@@ -252,6 +252,9 @@
               <button id="btnManualCloudSync" type="button" class="w-full py-1.5 px-3 rounded-lg bg-amber-100 dark:bg-indigo-950/60 hover:bg-amber-200 dark:hover:bg-indigo-900/60 text-amber-900 dark:text-indigo-300 text-xs font-semibold transition">
                 🔄 ซิงค์ Cloud ทันที
               </button>
+              <button id="btnRestorePreSyncBackup" type="button" onclick="window.pomeCloudBridge?.restorePreSyncBackup()" class="hidden w-full py-1.5 px-3 rounded-lg bg-sky-100 dark:bg-sky-950/60 hover:bg-sky-200 dark:hover:bg-sky-900/60 text-sky-900 dark:text-sky-300 text-xs font-semibold transition">
+                ⏪ กู้คืนข้อมูลก่อนซิงค์
+              </button>
               <button id="btnGoogleLogout" type="button" class="w-full py-1.5 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold transition">
                 ออกจากระบบ
               </button>
@@ -313,6 +316,25 @@
   </header>
 
   <main class="w-full px-2 sm:px-3 py-3 flex-1 flex flex-col gap-5">
+
+    <!-- Cloud Sync Chapter Conflict Banner -->
+    <div id="cloudConflictBanner" class="hidden dm-card rounded-2xl border-2 border-rose-400 dark:border-rose-500 bg-rose-50/95 dark:bg-rose-950/50 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm">
+      <div class="min-w-0 space-y-0.5">
+        <div class="text-xs font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
+          <span>⚠️</span>
+          <span>พบข้อมูลคนละตอนระหว่างเครื่องนี้กับ Cloud (ยังไม่เขียนทับอัตโนมัติ)</span>
+        </div>
+        <div id="cloudConflictMeta" class="text-xs dm-muted font-medium"></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button id="btnConflictKeepLocal" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+          💻 ใช้ตอนในเครื่องนี้ (อัปโหลดทับ Cloud)
+        </button>
+        <button id="btnConflictUseCloud" type="button" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">
+          ☁️ โหลดจาก Cloud (สำรองเครื่องนี้ไว้ให้)
+        </button>
+      </div>
+    </div>
 
     <!-- Cross-App Handoff Receive Banner (from NovelTrans Studio) -->
     <div id="pomeHandoffBanner" class="hidden dm-card rounded-2xl border-2 border-amber-400 dark:border-amber-500 bg-amber-50/90 dark:bg-amber-950/50 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm">
@@ -4561,7 +4583,8 @@ ${src}`;
         try {
           const parsed = JSON.parse(stateJson);
           if (!parsed || typeof parsed !== 'object') return false;
-          if (localStorage.getItem(STORAGE_KEY) === stateJson) {
+          const prevLocal = localStorage.getItem(STORAGE_KEY);
+          if (prevLocal === stateJson) {
             pomeSuppressStorageHook = true;
             try {
               _origPomeSetItem.call(localStorage, POME_UPDATED_AT_KEY, String(updatedAt || Date.now()));
@@ -4572,6 +4595,18 @@ ${src}`;
           }
           pomeSuppressStorageHook = true;
           try {
+            if (prevLocal) {
+              try {
+                const prevObj = JSON.parse(prevLocal);
+                if (Array.isArray(prevObj?.paragraphs) && prevObj.paragraphs.length > 0) {
+                  _origPomeSetItem.call(localStorage, 'pome_pre_sync_backup_v1', JSON.stringify({
+                    stateJson: prevLocal,
+                    savedAt: Date.now(),
+                    prevUpdatedAt: Number(localStorage.getItem(POME_UPDATED_AT_KEY) || '0') || 0
+                  }));
+                }
+              } catch (_) {}
+            }
             _origPomeSetItem.call(localStorage, STORAGE_KEY, stateJson);
             _origPomeSetItem.call(localStorage, POME_UPDATED_AT_KEY, String(updatedAt || Date.now()));
             loadState();
@@ -4594,6 +4629,7 @@ ${src}`;
               renderEmptyState();
             }
             if (typeof checkPomeIncomingHandoff === 'function') checkPomeIncomingHandoff();
+            this.updatePreSyncBackupButton?.();
           } finally {
             pomeSuppressStorageHook = false;
           }
@@ -4601,6 +4637,35 @@ ${src}`;
         } catch (e) {
           console.warn('pomeCloudBridge applyRemoteState failed:', e);
           return false;
+        }
+      },
+      updatePreSyncBackupButton() {
+        const btn = document.getElementById('btnRestorePreSyncBackup');
+        if (!btn) return;
+        const raw = localStorage.getItem('pome_pre_sync_backup_v1');
+        btn.classList.toggle('hidden', !raw);
+      },
+      restorePreSyncBackup() {
+        try {
+          const raw = localStorage.getItem('pome_pre_sync_backup_v1');
+          if (!raw) {
+            showToast('ยังไม่มีข้อมูลสำรองก่อนซิงค์ครับ');
+            return;
+          }
+          const bk = JSON.parse(raw);
+          if (!bk?.stateJson) return;
+          const parsed = JSON.parse(bk.stateJson);
+          const total = Array.isArray(parsed?.paragraphs) ? parsed.paragraphs.length : 0;
+          const done = Array.isArray(parsed?.paragraphs) ? parsed.paragraphs.filter(x => x.done).length : 0;
+          const tStr = bk.savedAt ? new Date(bk.savedAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '';
+          if (!confirm(`กู้คืนข้อมูลก่อนซิงค์เมื่อ ${tStr} (เกลาแล้ว ${done}/${total} ชุด) และอัปโหลดขึ้น Cloud?`)) return;
+          const nowMs = Date.now();
+          this.applyRemoteState(bk.stateJson, nowMs);
+          window.dispatchEvent(new CustomEvent('pome:local-saved', { detail: { stateJson: bk.stateJson, updatedAt: nowMs } }));
+          showToast(`⏪ กู้คืนข้อมูลก่อนซิงค์เรียบร้อย (${done}/${total} ชุด)`);
+        } catch (e) {
+          console.warn('restorePreSyncBackup failed:', e);
+          showToast('กู้คืนข้อมูลไม่สำเร็จ');
         }
       },
       notify(msg) {
@@ -4777,15 +4842,104 @@ ${src}`;
         }, 600);
       });
 
+      window.pomeCloudBridge?.updatePreSyncBackupButton?.();
+
+      function compactPayloadForCloud(rawStr) {
+        if (!rawStr || rawStr.length <= 900000) return { str: rawStr, compacted: false };
+        try {
+          const obj = JSON.parse(rawStr);
+          if (Array.isArray(obj?.paragraphs) && obj.paragraphs.length > 0) {
+            obj.rawSource = '';
+            obj.rawAI1 = '';
+            obj.rawAI2 = '';
+            obj.rawAI3 = '';
+          }
+          let out = JSON.stringify(obj);
+          if (out.length > 940000 && Array.isArray(obj?.paragraphs)) {
+            obj.paragraphs.forEach(p => {
+              if (Array.isArray(p.advisorChat) && p.advisorChat.length > 4) {
+                p.advisorChat = p.advisorChat.slice(-4);
+              }
+            });
+            out = JSON.stringify(obj);
+          }
+          return { str: out, compacted: true };
+        } catch (_) {
+          return { str: rawStr, compacted: false };
+        }
+      }
+
+      function getChapterFingerprint(stateJson) {
+        try {
+          const obj = JSON.parse(stateJson || '{}');
+          const ps = Array.isArray(obj?.paragraphs) ? obj.paragraphs : [];
+          if (ps.length === 0) return { count: 0, done: 0, hasFinal: false, head: '' };
+          const done = ps.filter(x => x.done).length;
+          const hasFinal = ps.some(x => String(x.final || '').trim().length > 0);
+          const first = ps.find(x => String(x.source || x.ai1 || x.ai2 || '').trim().length > 0) || ps[0];
+          const head = String(first?.source || first?.ai1 || first?.ai2 || '').replace(/\s+/g, '').slice(0, 48);
+          return { count: ps.length, done, hasFinal, head };
+        } catch (_) {
+          return { count: 0, done: 0, hasFinal: false, head: '' };
+        }
+      }
+
+      function isDifferentChapterConflict(localJson, remoteJson) {
+        const l = getChapterFingerprint(localJson);
+        const r = getChapterFingerprint(remoteJson);
+        if (l.count === 0 || r.count === 0) return false;
+        if (!l.hasFinal && l.done === 0) return false;
+        if (!l.head || !r.head) return false;
+        return l.head !== r.head;
+      }
+
+      let pendingConflictRemote = null;
+      const cloudConflictBanner = document.getElementById('cloudConflictBanner');
+      const cloudConflictMeta = document.getElementById('cloudConflictMeta');
+      const btnConflictKeepLocal = document.getElementById('btnConflictKeepLocal');
+      const btnConflictUseCloud = document.getElementById('btnConflictUseCloud');
+
+      function showCloudConflictBanner(localJson, remoteJson, remoteUpdatedAt) {
+        pendingConflictRemote = { stateJson: remoteJson, updatedAt: remoteUpdatedAt };
+        if (cloudConflictMeta) {
+          const l = getChapterFingerprint(localJson);
+          const r = getChapterFingerprint(remoteJson);
+          cloudConflictMeta.textContent = `เครื่องนี้: เกลาแล้ว ${l.done}/${l.count} ชุด  |  Cloud (${formatHHMM(remoteUpdatedAt)}): เกลาแล้ว ${r.done}/${r.count} ชุด`;
+        }
+        cloudConflictBanner?.classList.remove('hidden');
+      }
+
+      btnConflictKeepLocal?.addEventListener('click', () => {
+        pendingConflictRemote = null;
+        cloudConflictBanner?.classList.add('hidden');
+        if (!activeUser || !window.pomeCloudBridge) return;
+        const local = window.pomeCloudBridge.getStateSnapshot();
+        const nowMs = Math.max(Date.now(), (local.updatedAt || 0) + 1000);
+        pushToCloud(activeUser, local.stateJson, nowMs);
+        notify('💻 ยึดตอนในเครื่องนี้และอัปโหลดทับ Cloud แล้ว');
+      });
+
+      btnConflictUseCloud?.addEventListener('click', () => {
+        const target = pendingConflictRemote;
+        pendingConflictRemote = null;
+        cloudConflictBanner?.classList.add('hidden');
+        if (!target || !window.pomeCloudBridge) return;
+        if (window.pomeCloudBridge.applyRemoteState(target.stateJson, target.updatedAt)) {
+          if (cloudSyncBadge) cloudSyncBadge.textContent = `ซิงค์ Cloud ${formatHHMM(target.updatedAt)}`;
+          notify('☁️ โหลดตอนจาก Cloud แล้ว (สำรองเครื่องนี้ไว้ในเมนูโปรไฟล์แล้ว)');
+        }
+      });
+
       async function pushToCloud(user, stateJson, updatedAt) {
         if (!user || !window.pomeCloudBridge) return;
         pendingCloudPush = null;
         const snap = window.pomeCloudBridge.getStateSnapshot();
-        const payloadStr = String(stateJson || snap.stateJson || '');
+        const rawStr = String(stateJson || snap.stateJson || '');
+        const { str: payloadStr, compacted } = compactPayloadForCloud(rawStr);
         const ts = updatedAt || snap.updatedAt || Date.now();
         if (payloadStr.length > 990000) {
           if (cloudSyncBadge) cloudSyncBadge.textContent = 'ข้อมูลเกิน 1MB';
-          notify('⚠️ ข้อมูลยาวเกินลิมิต Cloud Sync (1MB) — กรุณากดล้างตอนเก่าก่อนซิงค์');
+          notify('⚠️ ข้อมูลยาวเกินลิมิต Cloud Sync (1MB) — กรุณากดสำรองไฟล์ .json ไว้ก่อนนะครับ');
           return;
         }
         try {
@@ -4794,7 +4948,7 @@ ${src}`;
             updatedAt: ts,
             updatedBy: deviceId
           });
-          if (cloudSyncBadge) cloudSyncBadge.textContent = `ซิงค์ Cloud ${formatHHMM(ts)}`;
+          if (cloudSyncBadge) cloudSyncBadge.textContent = compacted ? `ซิงค์ Cloud (บีบอัด) ${formatHHMM(ts)}` : `ซิงค์ Cloud ${formatHHMM(ts)}`;
         } catch (err) {
           console.warn('Firestore write failed:', err);
           if (cloudSyncBadge) cloudSyncBadge.textContent = 'รอซิงค์ Cloud';
@@ -4876,6 +5030,9 @@ ${src}`;
             if (remote.stateJson === local.stateJson) {
               deferredRemoteSnapshot = null;
               if (cloudSyncBadge) cloudSyncBadge.textContent = `ซิงค์ Cloud ${formatHHMM(remoteUpdatedAt)}`;
+            } else if (isDifferentChapterConflict(local.stateJson, remote.stateJson)) {
+              deferredRemoteSnapshot = null;
+              showCloudConflictBanner(local.stateJson, remote.stateJson, remoteUpdatedAt);
             } else if (initialSyncDone && isEditingInWorkspace()) {
               deferredRemoteSnapshot = { stateJson: remote.stateJson, updatedAt: remoteUpdatedAt };
             } else {
@@ -4886,7 +5043,11 @@ ${src}`;
               }
             }
           } else if (!initialSyncDone && local.updatedAt > remoteUpdatedAt) {
-            pushToCloud(user, local.stateJson, local.updatedAt);
+            if (remote?.stateJson && isDifferentChapterConflict(local.stateJson, remote.stateJson)) {
+              showCloudConflictBanner(local.stateJson, remote.stateJson, remoteUpdatedAt);
+            } else {
+              pushToCloud(user, local.stateJson, local.updatedAt);
+            }
           } else if (!initialSyncDone && cloudSyncBadge) {
             cloudSyncBadge.textContent = `ซิงค์ Cloud ${formatHHMM(remoteUpdatedAt || local.updatedAt)}`;
           }
