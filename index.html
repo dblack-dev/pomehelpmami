@@ -51,6 +51,8 @@
     html.dark .pome-seg:hover { background-color: rgba(148, 163, 184, 0.18); }
     .pome-seg-struck { opacity: 0.32; text-decoration: line-through; text-decoration-thickness: 1.5px; }
     .pome-seg-struck:hover { opacity: 0.55; }
+    .pome-pick-mode .pome-seg-ai:hover { background-color: rgba(79, 70, 229, 0.16); outline: 1px dashed rgba(99, 102, 241, 0.55); }
+    html.dark .pome-pick-mode .pome-seg-ai:hover { background-color: rgba(129, 140, 248, 0.24); outline: 1px dashed rgba(165, 180, 252, 0.6); }
     html.dark .dm-progress-track { background-color: #1e293b !important; }
     #workspace textarea,
     #workspace input[type="text"] {
@@ -2299,6 +2301,8 @@ ${contentBlock}
 
         const struckMap = (p.struck && typeof p.struck === 'object') ? p.struck : {};
         const hasStruck = hasAnyStruck(p);
+        const isPickMode = pickModeRows.has(idx);
+        const hasPickUndo = Array.isArray(pickUndoHistory[idx]) && pickUndoHistory[idx].length > 0;
         ai1Html = ai1Html ? wrapClickableSegments(ai1Html, idx, 'ai1', struckMap.ai1, false) : '';
         ai2Html = ai2Html ? wrapClickableSegments(ai2Html, idx, 'ai2', struckMap.ai2, false) : '';
         ai3Html = ai3Html ? wrapClickableSegments(ai3Html, idx, 'ai3', struckMap.ai3, false) : '';
@@ -2336,7 +2340,7 @@ ${contentBlock}
         `;
 
         return `
-          <div class="dm-card bg-[#fffdf9] rounded-2xl shadow-sm border ${doneCardClass} overflow-hidden transition-all" id="row-${idx}" onmousedown="setActiveRow(${idx})" onfocusin="setActiveRow(${idx})">
+          <div class="dm-card bg-[#fffdf9] rounded-2xl shadow-sm border ${doneCardClass}${isPickMode ? ' pome-pick-mode' : ''} overflow-hidden transition-all" id="row-${idx}" onmousedown="setActiveRow(${idx})" onfocusin="setActiveRow(${idx})">
             <!-- Row Header -->
             <div class="dm-card-header bg-amber-50/60 px-4 py-2 border-b border-amber-200/70 flex flex-wrap justify-between items-center gap-2 text-xs text-stone-500">
               <div class="flex items-center gap-2">
@@ -2347,6 +2351,8 @@ ${contentBlock}
                 ${p.ai1 ? `<button onclick="pickTranslation(${idx}, 'ai1', 1)" data-ai-btn="1" title="คีย์ลัด: Alt + 1" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/60 hover:bg-amber-200 text-amber-800 dark:text-amber-200 font-medium transition">⬇️ ใช้ ${name1}</button>` : ''}
                 ${p.ai2 ? `<button onclick="pickTranslation(${idx}, 'ai2', 2)" data-ai-btn="2" title="คีย์ลัด: Alt + 2" class="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 hover:bg-emerald-200 text-emerald-800 dark:text-emerald-200 font-medium transition">⬇️ ใช้ ${name2}</button>` : ''}
                 ${p.ai3 ? `<button onclick="pickTranslation(${idx}, 'ai3', 3)" data-ai-btn="3" title="คีย์ลัด: Alt + 3" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/60 hover:bg-sky-200 text-sky-800 dark:text-sky-200 font-medium transition">⬇️ ใช้ ${name3}</button>` : ''}
+                <button id="pick-mode-btn-${idx}" type="button" onclick="togglePickMode(${idx})" title="เปิดโหมดคลิกท่อนคำแปล AI มาต่อท้ายลงคำแปลฉบับสมบูรณ์ทีละท่อน" class="${isPickMode ? 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600 shadow-sm font-semibold transition' : 'dm-select px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 font-medium transition'}">${isPickMode ? '🧩 กำลังจิ้มต่อคำ' : '🧩 จิ้มต่อคำ'}</button>
+                <button id="undo-pick-btn-${idx}" type="button" onclick="undoLastPickedSegment(${idx})" title="ย้อนคำที่เพิ่งจิ้มต่อล่าสุด" class="${hasPickUndo ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 font-medium transition">↩️ ย้อนคำล่าสุด</button>
                 <button id="clear-struck-btn-${idx}" type="button" onclick="clearRowStruck(${idx})" title="ล้างรอยขีดฆ่าทุกช่องในชุดนี้" class="${hasStruck ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition">↺ ล้างขีดฆ่า</button>
                 ${idx < totalRows - 1 ? `<button onclick="mergeWithNext(${idx})" title="รวมแถวนี้เข้ากับแถวถัดไป" class="dm-select px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-medium transition">🔗 รวมกับแถวถัดไป</button>` : ''}
               </div>
@@ -3798,6 +3804,9 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       });
     }
 
+    const pickModeRows = new Set();
+    const pickUndoHistory = {};
+
     function hasAnyStruck(p) {
       if (!p || !p.struck || typeof p.struck !== 'object') return false;
       return Object.values(p.struck).some(arr => Array.isArray(arr) && arr.length > 0);
@@ -3819,8 +3828,9 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       const flushSeg = () => {
         if (!segBuf || segBuf === activeTag) return;
         const struckCls = struckSet.has(segIdx) ? ' pome-seg-struck' : '';
+        const aiCls = isSource ? '' : ' pome-seg-ai';
         const closed = activeTag ? `${segBuf}</span>` : segBuf;
-        out += `<span class="pome-seg${struckCls}" data-seg-row="${rowIdx}" data-seg-field="${field}" data-seg-idx="${segIdx}" onclick="toggleStruckSegment(event, ${rowIdx}, '${field}', ${segIdx})">${closed}</span>`;
+        out += `<span class="pome-seg${aiCls}${struckCls}" data-seg-row="${rowIdx}" data-seg-field="${field}" data-seg-idx="${segIdx}" onclick="toggleStruckSegment(event, ${rowIdx}, '${field}', ${segIdx})">${closed}</span>`;
         segIdx++;
         segBuf = activeTag ? activeTag : '';
       };
@@ -3882,9 +3892,108 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       return out;
     }
 
+    function togglePickMode(idx) {
+      const active = !pickModeRows.has(idx);
+      if (active) pickModeRows.add(idx);
+      else pickModeRows.delete(idx);
+
+      const card = document.getElementById(`row-${idx}`);
+      if (card) card.classList.toggle('pome-pick-mode', active);
+
+      const btn = document.getElementById(`pick-mode-btn-${idx}`);
+      if (btn) {
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600 shadow-sm font-semibold transition'
+          : 'dm-select px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 font-medium transition';
+        btn.textContent = active ? '🧩 กำลังจิ้มต่อคำ' : '🧩 จิ้มต่อคำ';
+      }
+      showToast(active
+        ? `เปิดโหมดจิ้มต่อคำ ชุดที่ ${idx + 1} — คลิกท่อนคำแปล AI เพื่อต่อท้ายคำแปลสมบูรณ์ได้เลย 🧩`
+        : `ปิดโหมดจิ้มต่อคำ ชุดที่ ${idx + 1} (กลับสู่โหมดขีดฆ่าปกติ)`);
+    }
+
+    function appendSegmentToFinal(event, idx, field, segIdx) {
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      const segText = String(event?.currentTarget?.textContent || '').trim();
+      if (!segText) return;
+
+      const ta = document.getElementById(`final-${idx}`);
+      const curText = ta ? String(ta.value || '') : String(p.final || '');
+
+      if (!p.struck || typeof p.struck !== 'object') p.struck = {};
+      const curStruck = Array.isArray(p.struck[field]) ? [...p.struck[field]] : [];
+      const wasAlreadyStruck = curStruck.includes(segIdx);
+
+      if (!Array.isArray(pickUndoHistory[idx])) pickUndoHistory[idx] = [];
+      pickUndoHistory[idx].push({ prevFinal: curText, field, segIdx, wasAlreadyStruck });
+      if (pickUndoHistory[idx].length > 40) pickUndoHistory[idx].shift();
+
+      const nextText = curText.trim()
+        ? (/\s$/.test(curText) ? `${curText}${segText}` : `${curText} ${segText}`)
+        : segText;
+
+      p.final = nextText;
+      if (ta) {
+        ta.value = nextText;
+        autoGrowTextarea(ta);
+      }
+
+      if (!wasAlreadyStruck) {
+        curStruck.push(segIdx);
+        p.struck[field] = curStruck;
+        if (event?.currentTarget) {
+          event.currentTarget.classList.add('pome-seg-struck');
+        }
+      }
+
+      const clearBtn = document.getElementById(`clear-struck-btn-${idx}`);
+      if (clearBtn) clearBtn.classList.toggle('hidden', !hasAnyStruck(p));
+      const undoBtn = document.getElementById(`undo-pick-btn-${idx}`);
+      if (undoBtn) undoBtn.classList.remove('hidden');
+
+      saveState();
+    }
+
+    function undoLastPickedSegment(idx) {
+      const stack = pickUndoHistory[idx];
+      const p = state.paragraphs?.[idx];
+      if (!p || !Array.isArray(stack) || stack.length === 0) return;
+
+      const entry = stack.pop();
+      p.final = entry.prevFinal;
+      const ta = document.getElementById(`final-${idx}`);
+      if (ta) {
+        ta.value = entry.prevFinal;
+        autoGrowTextarea(ta);
+      }
+
+      if (!entry.wasAlreadyStruck && p.struck && Array.isArray(p.struck[entry.field])) {
+        const nextArr = p.struck[entry.field].filter(x => x !== entry.segIdx);
+        if (nextArr.length > 0) p.struck[entry.field] = nextArr;
+        else delete p.struck[entry.field];
+        if (!hasAnyStruck(p)) p.struck = null;
+
+        const segEl = document.querySelector(`[data-seg-row="${idx}"][data-seg-field="${entry.field}"][data-seg-idx="${entry.segIdx}"]`);
+        if (segEl) segEl.classList.remove('pome-seg-struck');
+      }
+
+      const clearBtn = document.getElementById(`clear-struck-btn-${idx}`);
+      if (clearBtn) clearBtn.classList.toggle('hidden', !hasAnyStruck(p));
+      const undoBtn = document.getElementById(`undo-pick-btn-${idx}`);
+      if (undoBtn) undoBtn.classList.toggle('hidden', stack.length === 0);
+
+      saveState();
+      showToast('ย้อนคำที่จิ้มต่อล่าสุดแล้ว ↩️');
+    }
+
     function toggleStruckSegment(event, idx, field, segIdx) {
       const sel = window.getSelection?.();
       if (sel && !sel.isCollapsed && String(sel.toString()).trim().length > 0) return;
+      if (field !== 'source' && pickModeRows.has(idx)) {
+        appendSegmentToFinal(event, idx, field, segIdx);
+        return;
+      }
       const p = state.paragraphs?.[idx];
       if (!p) return;
       if (!p.struck || typeof p.struck !== 'object') p.struck = {};
