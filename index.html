@@ -2096,6 +2096,8 @@ ${contentBlock}
 
       const mixed = p.advisorResult?.mixed || '';
       const advice = p.advisorResult?.advice || '';
+      const struckMap = (p.struck && typeof p.struck === 'object') ? p.struck : {};
+      const mixedHtml = mixed ? wrapClickableSegments(escapeHtml(mixed), idx, 'advisorMixed', struckMap.advisorMixed, false) : '';
 
       const chatHistoryHtml = chatList.map((msg, mIdx) => {
         if (msg.role === 'user') {
@@ -2120,7 +2122,7 @@ ${contentBlock}
                         ⬇️ นำประโยคนี้ไปใช้
                       </button>
                     </div>
-                    <div class="dm-text ${fontClass} leading-relaxed text-stone-800 dark:text-slate-100 whitespace-pre-wrap select-text">${escapeHtml(msg.updatedMix)}</div>
+                    <div class="dm-text ${fontClass} leading-relaxed text-stone-800 dark:text-slate-100 whitespace-pre-wrap select-text">${wrapClickableSegments(escapeHtml(msg.updatedMix), idx, `advisorChatMix_${mIdx}`, struckMap[`advisorChatMix_${mIdx}`], false)}</div>
                   </div>
                 ` : ''}
               </div>
@@ -2151,7 +2153,7 @@ ${contentBlock}
           ${mixed ? `
             <div class="mb-2.5 p-2.5 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-purple-200/70 dark:border-purple-800/50">
               <div class="text-[11px] font-bold text-purple-700 dark:text-purple-300 mb-1">✨ ฉบับ Mix แนะนำ:</div>
-              <div class="dm-text ${fontClass} leading-relaxed text-stone-800 whitespace-pre-wrap select-text">${escapeHtml(mixed)}</div>
+              <div class="dm-text ${fontClass} leading-relaxed text-stone-800 whitespace-pre-wrap select-text">${mixedHtml}</div>
             </div>
           ` : ''}
 
@@ -2354,6 +2356,7 @@ ${contentBlock}
                 <button id="pick-mode-btn-${idx}" type="button" onclick="togglePickMode(${idx})" title="เปิดโหมดคลิกท่อนคำแปล AI มาต่อท้ายลงคำแปลฉบับสมบูรณ์ทีละท่อน" class="${isPickMode ? 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600 shadow-sm font-semibold transition' : 'dm-select px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 font-medium transition'}">${isPickMode ? '🧩 กำลังจิ้มต่อคำ' : '🧩 จิ้มต่อคำ'}</button>
                 <button id="undo-pick-btn-${idx}" type="button" onclick="undoLastPickedSegment(${idx})" title="ย้อนคำที่เพิ่งจิ้มต่อล่าสุด" class="${hasPickUndo ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 font-medium transition">↩️ ย้อนคำล่าสุด</button>
                 <button id="clear-struck-btn-${idx}" type="button" onclick="clearRowStruck(${idx})" title="ล้างรอยขีดฆ่าทุกช่องในชุดนี้" class="${hasStruck ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition">↺ ล้างขีดฆ่า</button>
+                <button id="renew-row-btn-${idx}" type="button" onclick="renewRow(${idx})" title="รีเซ็ตชุดนี้ใหม่ทั้งหมด (ล้างคำแปลฉบับสมบูรณ์, รอยขีดฆ่า, สถานะเสร็จแล้ว — เก็บผลพี่ตูบที่ปรึกษาไว้)" class="dm-select px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-stone-700 dark:text-stone-200 border border-stone-300 dark:border-slate-600 font-medium transition">🔄 Renew</button>
                 ${idx < totalRows - 1 ? `<button onclick="mergeWithNext(${idx})" title="รวมแถวนี้เข้ากับแถวถัดไป" class="dm-select px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-medium transition">🔗 รวมกับแถวถัดไป</button>` : ''}
               </div>
             </div>
@@ -3147,6 +3150,10 @@ ${prevAdvisorInfo}${nextPara}${historyText}
         const curP = state.paragraphs[idx];
         if (!curP) return false;
         curP.advisorResult = result;
+        if (curP.struck && curP.struck.advisorMixed) {
+          delete curP.struck.advisorMixed;
+          if (!hasAnyStruck(curP)) curP.struck = null;
+        }
         curP.chatOpen = true;
         saveState();
 
@@ -4026,6 +4033,24 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       if (clearBtn) clearBtn.classList.add('hidden');
       saveState();
       showToast(`ล้างรอยขีดฆ่าชุดที่ ${idx + 1} แล้ว`);
+    }
+
+    function renewRow(idx) {
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      const ok = confirm(`รีเซ็ตชุดที่ ${idx + 1} ใหม่ทั้งหมด?\n(จะล้างคำแปลฉบับสมบูรณ์, รอยขีดฆ่า, สถานะเสร็จแล้ว และปิดโหมดจิ้มต่อคำ — โดยยังเก็บผลพี่ตูบที่ปรึกษาไว้ครบ)`);
+      if (!ok) return;
+
+      p.final = '';
+      p.done = false;
+      p.struck = null;
+      pickModeRows.delete(idx);
+      delete pickUndoHistory[idx];
+
+      saveState();
+      updateProgressUI();
+      renderWorkspace();
+      showToast(`🔄 Renew ชุดที่ ${idx + 1} เรียบร้อย (เก็บผลพี่ตูบที่ปรึกษาไว้ครบ)`);
     }
 
     function normalizeLiteralLines(raw) {
