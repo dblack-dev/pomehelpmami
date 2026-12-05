@@ -49,10 +49,15 @@
     .pome-seg { cursor: pointer; border-radius: 0.25rem; transition: background-color 120ms ease, opacity 150ms ease; }
     .pome-seg:hover { background-color: rgba(245, 158, 11, 0.14); }
     html.dark .pome-seg:hover { background-color: rgba(148, 163, 184, 0.18); }
+    .pome-seg-ai:hover { background-color: rgba(79, 70, 229, 0.14); outline: 1px dashed rgba(99, 102, 241, 0.45); }
+    html.dark .pome-seg-ai:hover { background-color: rgba(129, 140, 248, 0.22); outline: 1px dashed rgba(165, 180, 252, 0.55); }
+    .pome-strike-mode .pome-seg-ai:hover { background-color: rgba(244, 63, 94, 0.14); outline: 1px dashed rgba(244, 63, 94, 0.45); }
+    html.dark .pome-strike-mode .pome-seg-ai:hover { background-color: rgba(251, 113, 133, 0.2); outline: 1px dashed rgba(251, 113, 133, 0.5); }
+    .pome-seg-cross { background-color: rgba(56, 189, 248, 0.18); border-bottom: 1.5px solid rgba(14, 165, 233, 0.45); opacity: 0.72; }
+    html.dark .pome-seg-cross { background-color: rgba(56, 189, 248, 0.2); border-bottom: 1.5px solid rgba(56, 189, 248, 0.5); opacity: 0.75; }
+    .pome-seg-cross:hover { opacity: 1; }
     .pome-seg-struck { opacity: 0.32; text-decoration: line-through; text-decoration-thickness: 1.5px; }
     .pome-seg-struck:hover { opacity: 0.55; }
-    .pome-pick-mode .pome-seg-ai:hover { background-color: rgba(79, 70, 229, 0.16); outline: 1px dashed rgba(99, 102, 241, 0.55); }
-    html.dark .pome-pick-mode .pome-seg-ai:hover { background-color: rgba(129, 140, 248, 0.24); outline: 1px dashed rgba(165, 180, 252, 0.6); }
     html.dark .dm-progress-track { background-color: #1e293b !important; }
     #workspace textarea,
     #workspace input[type="text"] {
@@ -1795,6 +1800,9 @@ ${contentBlock}
       if (state.paragraphs[idx]?.struck && state.paragraphs[idx].struck[field]) {
         delete state.paragraphs[idx].struck[field];
       }
+      if (state.paragraphs[idx]?.crossPicked && state.paragraphs[idx].crossPicked[field]) {
+        delete state.paragraphs[idx].crossPicked[field];
+      }
       if (field !== 'source') recomputeSimilarities();
       saveState();
       renderWorkspace();
@@ -2097,7 +2105,8 @@ ${contentBlock}
       const mixed = p.advisorResult?.mixed || '';
       const advice = p.advisorResult?.advice || '';
       const struckMap = (p.struck && typeof p.struck === 'object') ? p.struck : {};
-      const mixedHtml = mixed ? wrapClickableSegments(escapeHtml(mixed), idx, 'advisorMixed', struckMap.advisorMixed, false) : '';
+      const crossMap = (p.crossPicked && typeof p.crossPicked === 'object') ? p.crossPicked : {};
+      const mixedHtml = mixed ? wrapClickableSegments(escapeHtml(mixed), idx, 'advisorMixed', struckMap.advisorMixed, false, crossMap.advisorMixed) : '';
 
       const chatHistoryHtml = chatList.map((msg, mIdx) => {
         if (msg.role === 'user') {
@@ -2122,7 +2131,7 @@ ${contentBlock}
                         ⬇️ นำประโยคนี้ไปใช้
                       </button>
                     </div>
-                    <div class="dm-text ${fontClass} leading-relaxed text-stone-800 dark:text-slate-100 whitespace-pre-wrap select-text">${wrapClickableSegments(escapeHtml(msg.updatedMix), idx, `advisorChatMix_${mIdx}`, struckMap[`advisorChatMix_${mIdx}`], false)}</div>
+                    <div class="dm-text ${fontClass} leading-relaxed text-stone-800 dark:text-slate-100 whitespace-pre-wrap select-text">${wrapClickableSegments(escapeHtml(msg.updatedMix), idx, `advisorChatMix_${mIdx}`, struckMap[`advisorChatMix_${mIdx}`], false, crossMap[`advisorChatMix_${mIdx}`])}</div>
                   </div>
                 ` : ''}
               </div>
@@ -2302,12 +2311,13 @@ ${contentBlock}
           : [escapeHtml(p.ai1 || ''), escapeHtml(p.ai2 || ''), escapeHtml(p.ai3 || '')];
 
         const struckMap = (p.struck && typeof p.struck === 'object') ? p.struck : {};
+        const crossMap = (p.crossPicked && typeof p.crossPicked === 'object') ? p.crossPicked : {};
         const hasStruck = hasAnyStruck(p);
-        const isPickMode = pickModeRows.has(idx);
+        const isStrikeMode = strikeModeRows.has(idx);
         const hasPickUndo = Array.isArray(pickUndoHistory[idx]) && pickUndoHistory[idx].length > 0;
-        ai1Html = ai1Html ? wrapClickableSegments(ai1Html, idx, 'ai1', struckMap.ai1, false) : '';
-        ai2Html = ai2Html ? wrapClickableSegments(ai2Html, idx, 'ai2', struckMap.ai2, false) : '';
-        ai3Html = ai3Html ? wrapClickableSegments(ai3Html, idx, 'ai3', struckMap.ai3, false) : '';
+        ai1Html = ai1Html ? wrapClickableSegments(ai1Html, idx, 'ai1', struckMap.ai1, false, crossMap.ai1) : '';
+        ai2Html = ai2Html ? wrapClickableSegments(ai2Html, idx, 'ai2', struckMap.ai2, false, crossMap.ai2) : '';
+        ai3Html = ai3Html ? wrapClickableSegments(ai3Html, idx, 'ai3', struckMap.ai3, false, crossMap.ai3) : '';
         const sourceHtml = p.source ? wrapClickableSegments(escapeHtml(p.source), idx, 'source', struckMap.source, true) : '';
 
         const ai1Tag = p.ai1Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-amber-200/70 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200">รวม ${p.ai1Merged} บรรทัด</span>` : '';
@@ -2342,7 +2352,7 @@ ${contentBlock}
         `;
 
         return `
-          <div class="dm-card bg-[#fffdf9] rounded-2xl shadow-sm border ${doneCardClass}${isPickMode ? ' pome-pick-mode' : ''} overflow-hidden transition-all" id="row-${idx}" onmousedown="setActiveRow(${idx})" onfocusin="setActiveRow(${idx})">
+          <div class="dm-card bg-[#fffdf9] rounded-2xl shadow-sm border ${doneCardClass}${isStrikeMode ? ' pome-strike-mode' : ''} overflow-hidden transition-all" id="row-${idx}" onmousedown="setActiveRow(${idx})" onfocusin="setActiveRow(${idx})">
             <!-- Row Header -->
             <div class="dm-card-header bg-amber-50/60 px-4 py-2 border-b border-amber-200/70 flex flex-wrap justify-between items-center gap-2 text-xs text-stone-500">
               <div class="flex items-center gap-2">
@@ -2353,9 +2363,9 @@ ${contentBlock}
                 ${p.ai1 ? `<button onclick="pickTranslation(${idx}, 'ai1', 1)" data-ai-btn="1" title="คีย์ลัด: Alt + 1" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/60 hover:bg-amber-200 text-amber-800 dark:text-amber-200 font-medium transition">⬇️ ใช้ ${name1}</button>` : ''}
                 ${p.ai2 ? `<button onclick="pickTranslation(${idx}, 'ai2', 2)" data-ai-btn="2" title="คีย์ลัด: Alt + 2" class="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 hover:bg-emerald-200 text-emerald-800 dark:text-emerald-200 font-medium transition">⬇️ ใช้ ${name2}</button>` : ''}
                 ${p.ai3 ? `<button onclick="pickTranslation(${idx}, 'ai3', 3)" data-ai-btn="3" title="คีย์ลัด: Alt + 3" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/60 hover:bg-sky-200 text-sky-800 dark:text-sky-200 font-medium transition">⬇️ ใช้ ${name3}</button>` : ''}
-                <button id="pick-mode-btn-${idx}" type="button" onclick="togglePickMode(${idx})" title="เปิดโหมดคลิกท่อนคำแปล AI มาต่อท้ายลงคำแปลฉบับสมบูรณ์ทีละท่อน" class="${isPickMode ? 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600 shadow-sm font-semibold transition' : 'dm-select px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 font-medium transition'}">${isPickMode ? '🧩 กำลังจิ้มต่อคำ' : '🧩 จิ้มต่อคำ'}</button>
+                <button id="strike-mode-btn-${idx}" type="button" onclick="toggleStrikeMode(${idx})" title="สลับเป็นโหมดคลิกขีดฆ่าเฉยๆ (ค่าเริ่มต้นคือโหมดจิ้มต่อคำ)" class="${isStrikeMode ? 'px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white border border-rose-600 shadow-sm font-semibold transition' : 'dm-select px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-rose-50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition'}">${isStrikeMode ? '✂️ กำลังขีดฆ่า' : '✂️ โหมดขีดฆ่า'}</button>
                 <button id="undo-pick-btn-${idx}" type="button" onclick="undoLastPickedSegment(${idx})" title="ย้อนคำที่เพิ่งจิ้มต่อล่าสุด" class="${hasPickUndo ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 font-medium transition">↩️ ย้อนคำล่าสุด</button>
-                <button id="clear-struck-btn-${idx}" type="button" onclick="clearRowStruck(${idx})" title="ล้างรอยขีดฆ่าทุกช่องในชุดนี้" class="${hasStruck ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition">↺ ล้างขีดฆ่า</button>
+                <button id="clear-struck-btn-${idx}" type="button" onclick="clearRowStruck(${idx})" title="ล้างรอยขีดฆ่าและไฮไลต์ทุกช่องในชุดนี้" class="${hasStruck ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition">↺ ล้างขีดฆ่า</button>
                 <button id="renew-row-btn-${idx}" type="button" onclick="renewRow(${idx})" title="รีเซ็ตชุดนี้ใหม่ทั้งหมด (ล้างคำแปลฉบับสมบูรณ์, รอยขีดฆ่า, สถานะเสร็จแล้ว — เก็บผลพี่ตูบที่ปรึกษาไว้)" class="dm-select px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-stone-700 dark:text-stone-200 border border-stone-300 dark:border-slate-600 font-medium transition">🔄 Renew</button>
                 ${idx < totalRows - 1 ? `<button onclick="mergeWithNext(${idx})" title="รวมแถวนี้เข้ากับแถวถัดไป" class="dm-select px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-medium transition">🔗 รวมกับแถวถัดไป</button>` : ''}
               </div>
@@ -2461,6 +2471,7 @@ ${contentBlock}
       cur.advisorResult = null;
       cur.literalSource = null;
       cur.struck = null;
+      cur.crossPicked = null;
       cur.advisorChat = [];
       cur.chatOpen = false;
       cur.ai1Merged = (cur.ai1Merged || 0) + (nxt.ai1Merged || 0);
@@ -3811,17 +3822,20 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       });
     }
 
-    const pickModeRows = new Set();
+    const strikeModeRows = new Set();
     const pickUndoHistory = {};
 
     function hasAnyStruck(p) {
-      if (!p || !p.struck || typeof p.struck !== 'object') return false;
-      return Object.values(p.struck).some(arr => Array.isArray(arr) && arr.length > 0);
+      if (!p) return false;
+      const hasS = p.struck && typeof p.struck === 'object' && Object.values(p.struck).some(arr => Array.isArray(arr) && arr.length > 0);
+      const hasC = p.crossPicked && typeof p.crossPicked === 'object' && Object.values(p.crossPicked).some(arr => Array.isArray(arr) && arr.length > 0);
+      return Boolean(hasS || hasC);
     }
 
-    function wrapClickableSegments(html, rowIdx, field, struckArr, isSource) {
+    function wrapClickableSegments(html, rowIdx, field, struckArr, isSource, crossArr) {
       if (!html) return '';
       const struckSet = new Set(Array.isArray(struckArr) ? struckArr : []);
+      const crossSet = new Set(Array.isArray(crossArr) ? crossArr : []);
       const tokens = html.split(/(<[^>]+>)/g);
       const sepRe = isSource
         ? /([，。！？；;!?]+(?:["”’」』》】\)])?|\.(?=\s|$)|,(?=\s)|\r?\n+)/g
@@ -3835,9 +3849,10 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       const flushSeg = () => {
         if (!segBuf || segBuf === activeTag) return;
         const struckCls = struckSet.has(segIdx) ? ' pome-seg-struck' : '';
+        const crossCls = (!isSource && crossSet.has(segIdx)) ? ' pome-seg-cross' : '';
         const aiCls = isSource ? '' : ' pome-seg-ai';
         const closed = activeTag ? `${segBuf}</span>` : segBuf;
-        out += `<span class="pome-seg${aiCls}${struckCls}" data-seg-row="${rowIdx}" data-seg-field="${field}" data-seg-idx="${segIdx}" onclick="toggleStruckSegment(event, ${rowIdx}, '${field}', ${segIdx})">${closed}</span>`;
+        out += `<span class="pome-seg${aiCls}${crossCls}${struckCls}" data-seg-row="${rowIdx}" data-seg-field="${field}" data-seg-idx="${segIdx}" onclick="toggleStruckSegment(event, ${rowIdx}, '${field}', ${segIdx})">${closed}</span>`;
         segIdx++;
         segBuf = activeTag ? activeTag : '';
       };
@@ -3899,24 +3914,100 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       return out;
     }
 
-    function togglePickMode(idx) {
-      const active = !pickModeRows.has(idx);
-      if (active) pickModeRows.add(idx);
-      else pickModeRows.delete(idx);
+    function toggleStrikeMode(idx) {
+      const active = !strikeModeRows.has(idx);
+      if (active) strikeModeRows.add(idx);
+      else strikeModeRows.delete(idx);
 
       const card = document.getElementById(`row-${idx}`);
-      if (card) card.classList.toggle('pome-pick-mode', active);
+      if (card) card.classList.toggle('pome-strike-mode', active);
 
-      const btn = document.getElementById(`pick-mode-btn-${idx}`);
+      const btn = document.getElementById(`strike-mode-btn-${idx}`);
       if (btn) {
         btn.className = active
-          ? 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600 shadow-sm font-semibold transition'
-          : 'dm-select px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 font-medium transition';
-        btn.textContent = active ? '🧩 กำลังจิ้มต่อคำ' : '🧩 จิ้มต่อคำ';
+          ? 'px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white border border-rose-600 shadow-sm font-semibold transition'
+          : 'dm-select px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-rose-50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition';
+        btn.textContent = active ? '✂️ กำลังขีดฆ่า' : '✂️ โหมดขีดฆ่า';
       }
       showToast(active
-        ? `เปิดโหมดจิ้มต่อคำ ชุดที่ ${idx + 1} — คลิกท่อนคำแปล AI เพื่อต่อท้ายคำแปลสมบูรณ์ได้เลย 🧩`
-        : `ปิดโหมดจิ้มต่อคำ ชุดที่ ${idx + 1} (กลับสู่โหมดขีดฆ่าปกติ)`);
+        ? `เปิดโหมดขีดฆ่า ชุดที่ ${idx + 1} — คลิกเพื่อขีดฆ่าเฉยๆ ไม่ต่อคำ ✂️`
+        : `กลับสู่โหมดปกติ (จิ้มต่อคำ) ชุดที่ ${idx + 1} 🧩`);
+    }
+
+    function getThaiBigrams(text) {
+      const clean = String(text || '').replace(/[\s"'“”‘’()\[\]{}.,!?;:…\-—]+/g, '');
+      const set = new Set();
+      if (clean.length < 2) {
+        if (clean) set.add(clean);
+        return set;
+      }
+      for (let i = 0; i < clean.length - 1; i++) {
+        set.add(clean.slice(i, i + 2));
+      }
+      return set;
+    }
+
+    function bigramJaccard(aSet, bSet) {
+      if (!aSet.size || !bSet.size) return 0;
+      let inter = 0;
+      for (const g of aSet) {
+        if (bSet.has(g)) inter++;
+      }
+      return inter / (aSet.size + bSet.size - inter);
+    }
+
+    function markCrossColumnMatches(idx, sourceField, sourceSegIdx, sourceText, p) {
+      const srcEls = document.querySelectorAll(`.pome-seg-ai[data-seg-row="${idx}"][data-seg-field="${sourceField}"]`);
+      const srcTotal = Math.max(1, srcEls.length);
+      const srcPos = srcTotal > 1 ? sourceSegIdx / (srcTotal - 1) : 0;
+      const srcBigrams = getThaiBigrams(sourceText);
+      if (!srcBigrams.size) return [];
+
+      const byField = {};
+      document.querySelectorAll(`.pome-seg-ai[data-seg-row="${idx}"]`).forEach(el => {
+        const f = el.getAttribute('data-seg-field');
+        if (!f || f === sourceField) return;
+        if (!byField[f]) byField[f] = [];
+        byField[f].push(el);
+      });
+
+      const added = [];
+      if (!p.crossPicked || typeof p.crossPicked !== 'object') p.crossPicked = {};
+
+      Object.entries(byField).forEach(([otherField, els]) => {
+        const otherTotal = Math.max(1, els.length);
+        let bestEl = null;
+        let bestIdx = -1;
+        let bestScore = 0;
+
+        els.forEach((el, orderIdx) => {
+          if (el.classList.contains('pome-seg-struck')) return;
+          const candIdx = Number(el.getAttribute('data-seg-idx'));
+          const candBigrams = getThaiBigrams(el.textContent || '');
+          const sim = bigramJaccard(srcBigrams, candBigrams);
+          const candPos = otherTotal > 1 ? orderIdx / (otherTotal - 1) : 0;
+          const posSim = Math.max(0, 1 - Math.abs(srcPos - candPos) * 2.2);
+          const score = sim * 0.78 + posSim * 0.22;
+          if ((sim >= 0.22 || (sim >= 0.14 && posSim >= 0.65)) && score > bestScore) {
+            bestScore = score;
+            bestEl = el;
+            bestIdx = candIdx;
+          }
+        });
+
+        if (bestEl && bestIdx >= 0) {
+          const curArr = Array.isArray(p.crossPicked[otherField]) ? [...p.crossPicked[otherField]] : [];
+          if (!curArr.includes(bestIdx)) {
+            curArr.push(bestIdx);
+            p.crossPicked[otherField] = curArr;
+            bestEl.classList.add('pome-seg-cross');
+            added.push({ field: otherField, segIdx: bestIdx });
+          }
+        }
+      });
+
+      if (Object.keys(p.crossPicked).length === 0) p.crossPicked = null;
+      return added;
     }
 
     function appendSegmentToFinal(event, idx, field, segIdx) {
@@ -3932,8 +4023,10 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       const curStruck = Array.isArray(p.struck[field]) ? [...p.struck[field]] : [];
       const wasAlreadyStruck = curStruck.includes(segIdx);
 
+      const addedCross = markCrossColumnMatches(idx, field, segIdx, segText, p);
+
       if (!Array.isArray(pickUndoHistory[idx])) pickUndoHistory[idx] = [];
-      pickUndoHistory[idx].push({ prevFinal: curText, field, segIdx, wasAlreadyStruck });
+      pickUndoHistory[idx].push({ prevFinal: curText, field, segIdx, wasAlreadyStruck, addedCross });
       if (pickUndoHistory[idx].length > 40) pickUndoHistory[idx].shift();
 
       const nextText = curText.trim()
@@ -3979,10 +4072,23 @@ ${prevAdvisorInfo}${nextPara}${historyText}
         const nextArr = p.struck[entry.field].filter(x => x !== entry.segIdx);
         if (nextArr.length > 0) p.struck[entry.field] = nextArr;
         else delete p.struck[entry.field];
-        if (!hasAnyStruck(p)) p.struck = null;
+        if (Object.keys(p.struck).length === 0) p.struck = null;
 
         const segEl = document.querySelector(`[data-seg-row="${idx}"][data-seg-field="${entry.field}"][data-seg-idx="${entry.segIdx}"]`);
         if (segEl) segEl.classList.remove('pome-seg-struck');
+      }
+
+      if (Array.isArray(entry.addedCross) && p.crossPicked && typeof p.crossPicked === 'object') {
+        entry.addedCross.forEach(({ field: cf, segIdx: cIdx }) => {
+          if (Array.isArray(p.crossPicked[cf])) {
+            const nextC = p.crossPicked[cf].filter(x => x !== cIdx);
+            if (nextC.length > 0) p.crossPicked[cf] = nextC;
+            else delete p.crossPicked[cf];
+          }
+          const cEl = document.querySelector(`[data-seg-row="${idx}"][data-seg-field="${cf}"][data-seg-idx="${cIdx}"]`);
+          if (cEl) cEl.classList.remove('pome-seg-cross');
+        });
+        if (Object.keys(p.crossPicked).length === 0) p.crossPicked = null;
       }
 
       const clearBtn = document.getElementById(`clear-struck-btn-${idx}`);
@@ -3997,7 +4103,7 @@ ${prevAdvisorInfo}${nextPara}${historyText}
     function toggleStruckSegment(event, idx, field, segIdx) {
       const sel = window.getSelection?.();
       if (sel && !sel.isCollapsed && String(sel.toString()).trim().length > 0) return;
-      if (field !== 'source' && pickModeRows.has(idx)) {
+      if (field !== 'source' && !strikeModeRows.has(idx)) {
         appendSegmentToFinal(event, idx, field, segIdx);
         return;
       }
@@ -4012,7 +4118,7 @@ ${prevAdvisorInfo}${nextPara}${historyText}
 
       if (cur.length > 0) p.struck[field] = cur;
       else delete p.struck[field];
-      if (!hasAnyStruck(p)) p.struck = null;
+      if (Object.keys(p.struck).length === 0) p.struck = null;
 
       if (event?.currentTarget) {
         event.currentTarget.classList.toggle('pome-seg-struck', nowStruck);
@@ -4026,26 +4132,34 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       const p = state.paragraphs?.[idx];
       if (!p) return;
       p.struck = null;
-      document.querySelectorAll(`[data-seg-row="${idx}"].pome-seg-struck`).forEach(el => {
-        el.classList.remove('pome-seg-struck');
+      p.crossPicked = null;
+      document.querySelectorAll(`[data-seg-row="${idx}"].pome-seg-struck, [data-seg-row="${idx}"].pome-seg-cross`).forEach(el => {
+        el.classList.remove('pome-seg-struck', 'pome-seg-cross');
       });
       const clearBtn = document.getElementById(`clear-struck-btn-${idx}`);
       if (clearBtn) clearBtn.classList.add('hidden');
       saveState();
-      showToast(`ล้างรอยขีดฆ่าชุดที่ ${idx + 1} แล้ว`);
+      showToast(`ล้างรอยขีดฆ่าและไฮไลต์ชุดที่ ${idx + 1} แล้ว`);
     }
 
     function renewRow(idx) {
       const p = state.paragraphs?.[idx];
       if (!p) return;
-      const ok = confirm(`รีเซ็ตชุดที่ ${idx + 1} ใหม่ทั้งหมด?\n(จะล้างคำแปลฉบับสมบูรณ์, รอยขีดฆ่า, สถานะเสร็จแล้ว และปิดโหมดจิ้มต่อคำ — โดยยังเก็บผลพี่ตูบที่ปรึกษาไว้ครบ)`);
+      const ok = confirm(`รีเซ็ตชุดที่ ${idx + 1} ใหม่ทั้งหมด?\n(จะล้างคำแปลฉบับสมบูรณ์, รอยขีดฆ่า, ไฮไลต์ข้ามช่อง และสถานะเสร็จแล้ว — โดยยังเก็บผลพี่ตูบที่ปรึกษาไว้ครบ)`);
       if (!ok) return;
 
       p.final = '';
       p.done = false;
       p.struck = null;
-      pickModeRows.delete(idx);
+      p.crossPicked = null;
+      strikeModeRows.delete(idx);
       delete pickUndoHistory[idx];
+
+      const ta = document.getElementById(`final-${idx}`);
+      if (ta) {
+        ta.value = '';
+        autoGrowTextarea(ta);
+      }
 
       saveState();
       updateProgressUI();
