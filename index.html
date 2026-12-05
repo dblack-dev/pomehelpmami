@@ -249,9 +249,6 @@
                   <div id="cloudSyncBadge" class="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5">พร้อมซิงค์ Cloud</div>
                 </div>
               </div>
-              <button id="btnManualCloudSync" type="button" class="w-full py-1.5 px-3 rounded-lg bg-amber-100 dark:bg-indigo-950/60 hover:bg-amber-200 dark:hover:bg-indigo-900/60 text-amber-900 dark:text-indigo-300 text-xs font-semibold transition">
-                🔄 ซิงค์ Cloud ทันที
-              </button>
               <button id="btnRestorePreSyncBackup" type="button" onclick="window.pomeCloudBridge?.restorePreSyncBackup()" class="hidden w-full py-1.5 px-3 rounded-lg bg-sky-100 dark:bg-sky-950/60 hover:bg-sky-200 dark:hover:bg-sky-900/60 text-sky-900 dark:text-sky-300 text-xs font-semibold transition">
                 ⏪ กู้คืนข้อมูลก่อนซิงค์
               </button>
@@ -261,6 +258,9 @@
             </div>
           </div>
         </div>
+        <button id="btnManualCloudSync" type="button" title="ซิงค์ข้อมูลกับ Cloud ทันที" class="px-2.5 py-1.5 text-sm font-medium bg-amber-100 dark:bg-indigo-950/60 hover:bg-amber-200 dark:hover:bg-indigo-900/60 text-amber-900 dark:text-indigo-300 rounded-xl border border-amber-200 dark:border-indigo-800/60 shadow-sm transition">
+          🔄 ซิงค์ Cloud
+        </button>
         <button onclick="downloadFinalText()" class="px-2.5 py-1.5 text-sm font-medium bg-slate-700 hover:bg-slate-800 text-white rounded-xl shadow-sm transition">
           💾 .txt
         </button>
