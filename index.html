@@ -147,6 +147,29 @@
           🌙 Dark Mode
         </button>
 
+        <!-- Multi-Job Switcher -->
+        <div id="pomeJobsMenuWrap" class="relative shrink-0">
+          <button id="btnPomeJobsMenu" type="button" onclick="togglePomeJobsMenu(event)" title="สลับระหว่างนิยาย/ตอนที่ทำค้างไว้หลายเรื่อง"
+            class="dm-select px-2.5 py-1.5 text-sm font-semibold bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-900 dark:text-teal-200 rounded-xl border border-teal-200 dark:border-teal-800 transition flex items-center gap-1.5 max-w-[200px]">
+            <span>📚</span>
+            <span id="activeJobLabel" class="truncate">งานที่ 1</span>
+            <span id="activeJobCountBadge" class="px-1.5 py-0.2 rounded-full bg-teal-200/80 dark:bg-teal-800 text-[10px] font-bold shrink-0">1</span>
+            <span class="text-[10px] opacity-75 shrink-0">▾</span>
+          </button>
+          <div id="pomeJobsDropdown" class="hidden absolute left-0 mt-2 w-80 max-w-[92vw] bg-white dark:bg-slate-800 border border-teal-200 dark:border-slate-700 rounded-2xl shadow-xl p-3 z-50 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-stone-100 dark:border-slate-700">
+              <span class="text-xs font-bold text-teal-900 dark:text-teal-200">📚 งานที่ทำค้างไว้</span>
+              <button type="button" onclick="createNewJob()" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm transition">
+                ＋ เพิ่มงานใหม่
+              </button>
+            </div>
+            <div id="pomeJobsList" class="space-y-1.5 max-h-72 overflow-y-auto pr-0.5"></div>
+            <div class="text-[10px] text-stone-400 dark:text-slate-400 pt-1.5 border-t border-stone-100 dark:border-slate-700">
+              แยกเนื้อหา + คลังศัพท์ตามแต่ละงาน · ซิงค์ Cloud แยกชุดอัตโนมัติ
+            </div>
+          </div>
+        </div>
+
         <button onclick="openAdvisorSettings()" class="px-2.5 py-1.5 text-sm font-medium bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 hover:bg-purple-100 rounded-xl border border-purple-200 dark:border-purple-800 transition">
           ⚙️ ตั้งค่าผู้ช่วย &amp; สำรองข้อมูล
         </button>
@@ -739,6 +762,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
+      if (typeof initJobManager === 'function') initJobManager();
       applyDarkMode(state.darkMode);
 
       document.getElementById('nameAI1').value = state.ai1Name || 'AI 1';
@@ -877,6 +901,7 @@
       state.rawAI3 = document.getElementById('rawAI3').value;
       state.alignMode = document.getElementById('alignMode').value;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (typeof syncCurrentJobToLocalStore === 'function') syncCurrentJobToLocalStore();
       const status = document.getElementById('saveStatus');
       status.textContent = '🐾 บันทึกแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
       status.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800';
@@ -3418,6 +3443,7 @@ ${prevAdvisorInfo}${nextPara}${historyText}
           }
           sanitizeLegacyModels();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (typeof syncCurrentJobToLocalStore === 'function') syncCurrentJobToLocalStore();
 
           applyDarkMode(state.darkMode);
           document.getElementById('nameAI1').value = state.ai1Name || 'AI 1';
@@ -4610,6 +4636,7 @@ ${src}`;
             _origPomeSetItem.call(localStorage, STORAGE_KEY, stateJson);
             _origPomeSetItem.call(localStorage, POME_UPDATED_AT_KEY, String(updatedAt || Date.now()));
             loadState();
+      if (typeof initJobManager === 'function') initJobManager();
             applyDarkMode(state.darkMode);
             document.getElementById('nameAI1').value = state.ai1Name || 'AI 1';
             document.getElementById('nameAI2').value = state.ai2Name || 'AI 2';
@@ -4629,6 +4656,7 @@ ${src}`;
               renderEmptyState();
             }
             if (typeof checkPomeIncomingHandoff === 'function') checkPomeIncomingHandoff();
+            if (typeof refreshActiveJobMetaFromState === 'function') refreshActiveJobMetaFromState();
             this.updatePreSyncBackupButton?.();
           } finally {
             pomeSuppressStorageHook = false;
@@ -4672,6 +4700,344 @@ ${src}`;
         showToast(msg);
       }
     };
+
+    // ================= MULTI-JOB SWITCHER (แปลหลายเรื่องพร้อมกัน) =================
+    const POME_JOBS_INDEX_KEY = 'pome_jobs_index_v1';
+    const POME_JOB_DATA_PREFIX = 'pome_job_data_v1_';
+    let pomeJobsIndex = { activeJobId: 'job_default', jobs: [], deletedIds: [] };
+
+    function deriveJobTitleFromState(s) {
+      const ref = s?.lastShelfRef;
+      if (ref?.novelTitle && ref?.chapterTitle) return `${ref.novelTitle} · ${ref.chapterTitle}`.slice(0, 48);
+      if (ref?.chapterTitle) return String(ref.chapterTitle).slice(0, 48);
+      if (ref?.novelTitle && ref?.chapterOrder) return `${ref.novelTitle} ตอนที่ ${ref.chapterOrder}`.slice(0, 48);
+      if (ref?.novelTitle) return String(ref.novelTitle).slice(0, 48);
+      return 'งานที่ 1';
+    }
+
+    function extractJobPayload(s) {
+      return {
+        rawSource: s.rawSource || '',
+        rawAI1: s.rawAI1 || '',
+        rawAI2: s.rawAI2 || '',
+        rawAI3: s.rawAI3 || '',
+        alignMode: s.alignMode || 'anchor',
+        paragraphs: Array.isArray(s.paragraphs) ? s.paragraphs : [],
+        glossary: Array.isArray(s.glossary) ? s.glossary : [],
+        summaryResult: s.summaryResult || null,
+        lastShelfRef: s.lastShelfRef || null
+      };
+    }
+
+    function computeJobStats(s) {
+      const ps = Array.isArray(s?.paragraphs) ? s.paragraphs : [];
+      const done = ps.filter(x => x && x.done).length;
+      const glossaryCount = Array.isArray(s?.glossary) ? s.glossary.length : 0;
+      return { done, total: ps.length, glossaryCount };
+    }
+
+    function saveJobsIndexLocal() {
+      try {
+        _origPomeSetItem.call(localStorage, POME_JOBS_INDEX_KEY, JSON.stringify(pomeJobsIndex));
+      } catch (e) {
+        console.warn('saveJobsIndexLocal failed:', e);
+      }
+    }
+
+    function initJobManager() {
+      try {
+        const raw = localStorage.getItem(POME_JOBS_INDEX_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.jobs) && parsed.jobs.length > 0) {
+            pomeJobsIndex = {
+              activeJobId: parsed.activeJobId || parsed.jobs[0].id,
+              jobs: parsed.jobs,
+              deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : []
+            };
+            if (!pomeJobsIndex.jobs.some(j => j.id === pomeJobsIndex.activeJobId)) {
+              pomeJobsIndex.activeJobId = pomeJobsIndex.jobs[0].id;
+            }
+          }
+        }
+      } catch (_) {}
+
+      if (!pomeJobsIndex.jobs.length) {
+        const stats = computeJobStats(state);
+        const defaultJob = {
+          id: 'job_default',
+          title: deriveJobTitleFromState(state),
+          done: stats.done,
+          total: stats.total,
+          glossaryCount: stats.glossaryCount,
+          updatedAt: Number(localStorage.getItem(POME_UPDATED_AT_KEY) || '0') || Date.now()
+        };
+        pomeJobsIndex = { activeJobId: defaultJob.id, jobs: [defaultJob], deletedIds: [] };
+        saveJobsIndexLocal();
+        try {
+          _origPomeSetItem.call(localStorage, POME_JOB_DATA_PREFIX + defaultJob.id, JSON.stringify(extractJobPayload(state)));
+        } catch (_) {}
+      } else {
+        refreshActiveJobMetaFromState(false);
+      }
+      renderJobsMenu();
+    }
+
+    function refreshActiveJobMetaFromState(emitCloud = false) {
+      const job = pomeJobsIndex.jobs.find(j => j.id === pomeJobsIndex.activeJobId);
+      if (!job) return;
+      const stats = computeJobStats(state);
+      job.done = stats.done;
+      job.total = stats.total;
+      job.glossaryCount = stats.glossaryCount;
+      job.updatedAt = Date.now();
+      saveJobsIndexLocal();
+      const payloadJson = JSON.stringify(extractJobPayload(state));
+      try {
+        _origPomeSetItem.call(localStorage, POME_JOB_DATA_PREFIX + job.id, payloadJson);
+      } catch (_) {}
+      renderJobsMenu();
+      if (emitCloud) {
+        window.dispatchEvent(new CustomEvent('pome:job-updated', {
+          detail: { jobId: job.id, payloadJson, updatedAt: job.updatedAt, index: pomeJobsIndex }
+        }));
+      }
+    }
+
+    function syncCurrentJobToLocalStore() {
+      if (!pomeJobsIndex.jobs.length) return;
+      refreshActiveJobMetaFromState(true);
+    }
+
+    function renderJobsMenu() {
+      const labelEl = document.getElementById('activeJobLabel');
+      const countEl = document.getElementById('activeJobCountBadge');
+      const listEl = document.getElementById('pomeJobsList');
+      const active = pomeJobsIndex.jobs.find(j => j.id === pomeJobsIndex.activeJobId) || pomeJobsIndex.jobs[0];
+      if (labelEl && active) labelEl.textContent = active.title || 'งานที่ 1';
+      if (countEl) countEl.textContent = String(pomeJobsIndex.jobs.length || 1);
+      if (!listEl) return;
+
+      listEl.innerHTML = pomeJobsIndex.jobs.map(job => {
+        const isActive = job.id === pomeJobsIndex.activeJobId;
+        const tStr = job.updatedAt ? new Date(job.updatedAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '';
+        const canDelete = pomeJobsIndex.jobs.length > 1;
+        return `
+          <div onclick="switchToJob('${job.id}')" class="group cursor-pointer rounded-xl border px-3 py-2 transition ${isActive ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-400 dark:border-teal-600' : 'bg-stone-50/70 dark:bg-slate-900/50 border-stone-200 dark:border-slate-700 hover:border-teal-300 dark:hover:border-teal-700'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold text-stone-800 dark:text-slate-100 truncate">${escapeHtml(job.title || 'ไม่มีชื่อ')}</span>
+                  ${isActive ? '<span class="px-1.5 py-0.5 rounded bg-teal-600 text-white text-[9px] font-bold shrink-0">กำลังทำ</span>' : ''}
+                </div>
+                <div class="text-[11px] text-stone-500 dark:text-slate-400 mt-0.5">
+                  เกลาแล้ว ${job.done || 0}/${job.total || 0} ชุด · ศัพท์ ${job.glossaryCount || 0} คำ${tStr ? ` · ${tStr}` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                <button type="button" onclick="renameJob('${job.id}', event)" title="เปลี่ยนชื่องาน" class="p-1 rounded hover:bg-stone-200 dark:hover:bg-slate-700 text-xs text-stone-500 dark:text-slate-300">✏️</button>
+                ${canDelete ? `<button type="button" onclick="deleteJob('${job.id}', event)" title="ลบงานนี้" class="p-1 rounded hover:bg-rose-100 dark:hover:bg-rose-950/60 text-xs text-rose-500">🗑️</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function togglePomeJobsMenu(e) {
+      if (e) e.stopPropagation();
+      const dd = document.getElementById('pomeJobsDropdown');
+      if (!dd) return;
+      renderJobsMenu();
+      dd.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('pomeJobsMenuWrap');
+      const dd = document.getElementById('pomeJobsDropdown');
+      if (wrap && dd && !wrap.contains(e.target)) {
+        dd.classList.add('hidden');
+      }
+    });
+
+    function applyJobPayloadToUI(payload) {
+      const p = payload || {};
+      state.rawSource = p.rawSource || '';
+      state.rawAI1 = p.rawAI1 || '';
+      state.rawAI2 = p.rawAI2 || '';
+      state.rawAI3 = p.rawAI3 || '';
+      state.alignMode = p.alignMode || 'anchor';
+      state.paragraphs = Array.isArray(p.paragraphs) ? p.paragraphs : [];
+      state.glossary = Array.isArray(p.glossary) ? p.glossary : [];
+      state.summaryResult = p.summaryResult || null;
+      state.lastShelfRef = p.lastShelfRef || null;
+
+      if (typeof strikeModeRows !== 'undefined') strikeModeRows.clear();
+      if (typeof pickUndoHistory !== 'undefined') {
+        Object.keys(pickUndoHistory).forEach(k => delete pickUndoHistory[k]);
+      }
+
+      document.getElementById('rawSource').value = state.rawSource;
+      document.getElementById('rawAI1').value = state.rawAI1;
+      document.getElementById('rawAI2').value = state.rawAI2;
+      document.getElementById('rawAI3').value = state.rawAI3;
+      document.getElementById('alignMode').value = state.alignMode;
+      updateLiveInputStats();
+      renderSummaryResult();
+      if (state.paragraphs.length > 0) {
+        document.getElementById('inputPanel')?.classList.add('hidden');
+        renderWorkspace();
+      } else {
+        document.getElementById('inputPanel')?.classList.remove('hidden');
+        renderEmptyState();
+      }
+      updateProgressUI();
+    }
+
+    function createNewJob() {
+      const defaultName = `เรื่องใหม่ ${pomeJobsIndex.jobs.length + 1}`;
+      const name = prompt('ตั้งชื่อเรื่อง / ตอนสำหรับงานใหม่:', defaultName);
+      if (name === null) return;
+      const cleanName = String(name).trim() || defaultName;
+
+      // เซฟงานปัจจุบันให้เรียบร้อยก่อนสลับ
+      saveState();
+
+      const newId = 'job_' + Date.now();
+      const now = Date.now();
+      const newJob = { id: newId, title: cleanName, done: 0, total: 0, glossaryCount: 0, updatedAt: now };
+      pomeJobsIndex.jobs.unshift(newJob);
+      pomeJobsIndex.activeJobId = newId;
+      saveJobsIndexLocal();
+
+      const emptyPayload = { rawSource: '', rawAI1: '', rawAI2: '', rawAI3: '', alignMode: state.alignMode || 'anchor', paragraphs: [], glossary: [], summaryResult: null, lastShelfRef: null };
+      try {
+        _origPomeSetItem.call(localStorage, POME_JOB_DATA_PREFIX + newId, JSON.stringify(emptyPayload));
+      } catch (_) {}
+
+      applyJobPayloadToUI(emptyPayload);
+      saveState();
+      renderJobsMenu();
+      document.getElementById('pomeJobsDropdown')?.classList.add('hidden');
+      showToast(`📚 สร้างงานใหม่ "${cleanName}" แล้ว (งานเดิมยังเก็บไว้ครบ!)`);
+    }
+
+    async function switchToJob(jobId) {
+      if (!jobId) return;
+      const dd = document.getElementById('pomeJobsDropdown');
+      if (jobId === pomeJobsIndex.activeJobId) {
+        dd?.classList.add('hidden');
+        return;
+      }
+      const targetJob = pomeJobsIndex.jobs.find(j => j.id === jobId);
+      if (!targetJob) return;
+
+      // เซฟงานปัจจุบันก่อนย้าย
+      saveState();
+
+      let payload = null;
+      try {
+        const localRaw = localStorage.getItem(POME_JOB_DATA_PREFIX + jobId);
+        if (localRaw) payload = JSON.parse(localRaw);
+      } catch (_) {}
+
+      if (!payload && window.pomeCloudJobs?.fetchJobFromCloud) {
+        showToast(`☁️ กำลังโหลด "${targetJob.title}" จาก Cloud...`);
+        payload = await window.pomeCloudJobs.fetchJobFromCloud(jobId);
+      }
+
+      pomeJobsIndex.activeJobId = jobId;
+      saveJobsIndexLocal();
+      applyJobPayloadToUI(payload || {});
+      saveState();
+      renderJobsMenu();
+      dd?.classList.add('hidden');
+      showToast(`📚 สลับมาที่ "${targetJob.title}" แล้ว`);
+    }
+
+    function renameJob(jobId, e) {
+      if (e) e.stopPropagation();
+      const job = pomeJobsIndex.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const next = prompt('เปลี่ยนชื่องาน:', job.title || '');
+      if (next === null) return;
+      const clean = String(next).trim();
+      if (!clean) return;
+      job.title = clean;
+      job.updatedAt = Date.now();
+      saveJobsIndexLocal();
+      renderJobsMenu();
+      window.pomeCloudJobs?.pushJobsIndex?.(pomeJobsIndex);
+      showToast(`✏️ เปลี่ยนชื่องานเป็น "${clean}" แล้ว`);
+    }
+
+    function deleteJob(jobId, e) {
+      if (e) e.stopPropagation();
+      if (pomeJobsIndex.jobs.length <= 1) {
+        showToast('ต้องเหลืออย่างน้อย 1 งานครับ');
+        return;
+      }
+      const job = pomeJobsIndex.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      if (!confirm(`ลบงาน "${job.title}" ออกจากรายการงานที่ทำค้างไว้? (ลบแล้วกู้คืนไม่ได้)`)) return;
+
+      const wasActive = pomeJobsIndex.activeJobId === jobId;
+      pomeJobsIndex.jobs = pomeJobsIndex.jobs.filter(j => j.id !== jobId);
+      if (!Array.isArray(pomeJobsIndex.deletedIds)) pomeJobsIndex.deletedIds = [];
+      if (!pomeJobsIndex.deletedIds.includes(jobId)) pomeJobsIndex.deletedIds.push(jobId);
+      if (pomeJobsIndex.deletedIds.length > 50) pomeJobsIndex.deletedIds = pomeJobsIndex.deletedIds.slice(-50);
+
+      try { localStorage.removeItem(POME_JOB_DATA_PREFIX + jobId); } catch (_) {}
+      window.pomeCloudJobs?.deleteJobFromCloud?.(jobId);
+
+      if (wasActive && pomeJobsIndex.jobs.length > 0) {
+        const nextJob = pomeJobsIndex.jobs[0];
+        pomeJobsIndex.activeJobId = nextJob.id;
+        saveJobsIndexLocal();
+        let nextPayload = null;
+        try {
+          const raw = localStorage.getItem(POME_JOB_DATA_PREFIX + nextJob.id);
+          if (raw) nextPayload = JSON.parse(raw);
+        } catch (_) {}
+        applyJobPayloadToUI(nextPayload || {});
+        saveState();
+      } else {
+        saveJobsIndexLocal();
+        window.pomeCloudJobs?.pushJobsIndex?.(pomeJobsIndex);
+      }
+      renderJobsMenu();
+      showToast(`🗑️ ลบงาน "${job.title}" แล้ว`);
+    }
+
+    window.pomeJobsBridge = {
+      getIndex() { return pomeJobsIndex; },
+      mergeRemoteIndex(remoteData) {
+        if (!remoteData || !Array.isArray(remoteData.jobs)) return;
+        const deletedSet = new Set([
+          ...(Array.isArray(pomeJobsIndex.deletedIds) ? pomeJobsIndex.deletedIds : []),
+          ...(Array.isArray(remoteData.deletedIds) ? remoteData.deletedIds : [])
+        ]);
+        const byId = new Map();
+        pomeJobsIndex.jobs.forEach(j => { if (!deletedSet.has(j.id)) byId.set(j.id, j); });
+        remoteData.jobs.forEach(rj => {
+          if (!rj?.id || deletedSet.has(rj.id)) return;
+          const existing = byId.get(rj.id);
+          if (!existing || Number(rj.updatedAt || 0) > Number(existing.updatedAt || 0)) {
+            byId.set(rj.id, rj);
+          }
+        });
+        const merged = Array.from(byId.values()).sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+        if (merged.length > 0) {
+          pomeJobsIndex.jobs = merged;
+          pomeJobsIndex.deletedIds = Array.from(deletedSet).slice(-50);
+          if (!merged.some(j => j.id === pomeJobsIndex.activeJobId)) {
+            pomeJobsIndex.activeJobId = merged[0].id;
+          }
+          saveJobsIndexLocal();
+          renderJobsMenu();
+        }
+      }
+    };
   </script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
@@ -4696,7 +5062,7 @@ ${src}`;
       getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
     import {
-      getFirestore, doc, getDoc, setDoc, onSnapshot
+      getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -4710,6 +5076,8 @@ ${src}`;
     };
 
     const SYNC_DOC_ID = 'pomeTranslatorState';
+    const JOBS_INDEX_DOC_ID = 'pomeTranslatorJobsIndex';
+    const JOB_DOC_PREFIX = 'pomeTranslatorJob_';
     const DEVICE_KEY = 'pome_cloud_device_id';
     const deviceId = (() => {
       try {
@@ -4807,6 +5175,66 @@ ${src}`;
 
       let activeUser = null;
       let unsubscribeSync = null;
+      let unsubscribeJobsIndex = null;
+      let jobPushTimer = null;
+      let pendingJobPush = null;
+
+      window.pomeCloudJobs = {
+        async pushJobsIndex(idxObj) {
+          if (!activeUser || !idxObj) return;
+          try {
+            await setDoc(doc(db, 'users', activeUser.uid, 'sync', JOBS_INDEX_DOC_ID), {
+              jobs: idxObj.jobs || [],
+              deletedIds: idxObj.deletedIds || [],
+              updatedAt: Date.now(),
+              updatedBy: deviceId
+            });
+          } catch (e) { console.warn('pushJobsIndex failed:', e); }
+        },
+        async pushJobData(jobId, payloadJson, updatedAt) {
+          if (!activeUser || !jobId || !payloadJson) return;
+          const { str } = compactPayloadForCloud(String(payloadJson));
+          if (str.length > 990000) return;
+          try {
+            await setDoc(doc(db, 'users', activeUser.uid, 'sync', JOB_DOC_PREFIX + jobId), {
+              payloadJson: str,
+              updatedAt: updatedAt || Date.now(),
+              updatedBy: deviceId
+            });
+          } catch (e) { console.warn('pushJobData failed:', e); }
+        },
+        async fetchJobFromCloud(jobId) {
+          if (!activeUser || !jobId) return null;
+          try {
+            const snap = await getDoc(doc(db, 'users', activeUser.uid, 'sync', JOB_DOC_PREFIX + jobId));
+            if (snap.exists() && snap.data()?.payloadJson) {
+              const raw = snap.data().payloadJson;
+              try { localStorage.setItem('pome_job_data_v1_' + jobId, raw); } catch (_) {}
+              return JSON.parse(raw);
+            }
+          } catch (e) { console.warn('fetchJobFromCloud failed:', e); }
+          return null;
+        },
+        async deleteJobFromCloud(jobId) {
+          if (!activeUser || !jobId) return;
+          try {
+            await deleteDoc(doc(db, 'users', activeUser.uid, 'sync', JOB_DOC_PREFIX + jobId));
+          } catch (e) { console.warn('deleteJobFromCloud failed:', e); }
+        }
+      };
+
+      window.addEventListener('pome:job-updated', (e) => {
+        if (!activeUser || !e?.detail?.jobId) return;
+        pendingJobPush = e.detail;
+        clearTimeout(jobPushTimer);
+        jobPushTimer = setTimeout(() => {
+          if (!activeUser || !pendingJobPush) return;
+          const d = pendingJobPush;
+          pendingJobPush = null;
+          window.pomeCloudJobs.pushJobData(d.jobId, d.payloadJson, d.updatedAt);
+          if (d.index) window.pomeCloudJobs.pushJobsIndex(d.index);
+        }, 700);
+      });
       let cloudPushTimer = null;
       let pendingCloudPush = null;
       let deferredRemoteSnapshot = null;
@@ -4984,7 +5412,9 @@ ${src}`;
         activeUser = null;
         initialSyncDone = false;
         clearTimeout(cloudPushTimer);
+        clearTimeout(jobPushTimer);
         if (unsubscribeSync) { unsubscribeSync(); unsubscribeSync = null; }
+        if (unsubscribeJobsIndex) { unsubscribeJobsIndex(); unsubscribeJobsIndex = null; }
 
         if (!user) {
           renderAuthUI(null);
@@ -5007,6 +5437,21 @@ ${src}`;
         activeUser = user;
         setOwnerGateState({ locked: false, loading: false, showWarning: '' });
         renderAuthUI(user);
+
+        const jobsIndexRef = doc(db, 'users', user.uid, 'sync', JOBS_INDEX_DOC_ID);
+        unsubscribeJobsIndex = onSnapshot(jobsIndexRef, (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (data?.updatedBy !== deviceId) {
+              window.pomeJobsBridge?.mergeRemoteIndex?.(data);
+            }
+          } else if (window.pomeJobsBridge) {
+            const idxObj = window.pomeJobsBridge.getIndex();
+            if (idxObj?.jobs?.length > 0) {
+              window.pomeCloudJobs.pushJobsIndex(idxObj);
+            }
+          }
+        });
 
         const syncRef = doc(db, 'users', user.uid, 'sync', SYNC_DOC_ID);
         unsubscribeSync = onSnapshot(syncRef, (snap) => {
