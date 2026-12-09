@@ -5465,7 +5465,8 @@ ${src}`;
     const JOBS_INDEX_DOC_ID = 'pomeTranslatorJobsIndex';
     const JOB_DOC_PREFIX = 'pomeTranslatorJob_';
     const SNAPSHOTS_DOC_ID = 'pomeTranslatorSnapshots';
-    const UNIVERSE_BIBLE_DOC_ID = 'peachzUniverseBible';
+    const HUB_STATE_DOC_ID = 'peachzHubState';
+    const LOCAL_SNAPSHOTS_KEY = 'pome_local_snapshots_v1';
     const DEVICE_KEY = 'pome_cloud_device_id';
     const deviceId = (() => {
       try {
@@ -5617,29 +5618,41 @@ ${src}`;
         async fetchUniverseBible() {
           if (!activeUser) return null;
           const uid = activeUser.uid;
-          const snap = await getDoc(doc(db, 'users', uid, 'sync', UNIVERSE_BIBLE_DOC_ID));
-          if (!snap.exists()) return null;
-          const data = snap.data() || {};
-          let rawJson = data.stateJson || '';
-          if (data.chunked && Number(data.chunkCount) > 0) {
-            const parts = [];
-            for (let i = 0; i < Number(data.chunkCount); i++) {
-              const pSnap = await getDoc(doc(db, 'users', uid, 'sync', `${UNIVERSE_BIBLE_DOC_ID}_c${i}`));
-              if (pSnap.exists()) parts.push(String(pSnap.data()?.chunk || ''));
+          try {
+            const hubSnap = await getDoc(doc(db, 'users', uid, 'sync', HUB_STATE_DOC_ID));
+            if (hubSnap.exists()) {
+              const parsedHub = JSON.parse(hubSnap.data()?.stateJson || '{}');
+              if (parsedHub?.universeBible && Array.isArray(parsedHub.universeBible.universes)) {
+                return parsedHub.universeBible;
+              }
             }
-            rawJson = parts.join('');
-          }
-          try { return JSON.parse(rawJson); } catch (_) { return null; }
+          } catch (e) { console.warn('fetchUniverseBible from peachzHubState skipped:', e); }
+          return null;
+        },
+        _readLocalSnapshots() {
+          try {
+            const arr = JSON.parse(localStorage.getItem(LOCAL_SNAPSHOTS_KEY) || '[]');
+            return Array.isArray(arr) ? arr : [];
+          } catch (_) { return []; }
+        },
+        _writeLocalSnapshots(arr) {
+          try { localStorage.setItem(LOCAL_SNAPSHOTS_KEY, JSON.stringify(arr || [])); } catch (_) {}
         },
         async listSnapshots() {
-          if (!activeUser) return [];
-          const snap = await getDoc(doc(db, 'users', activeUser.uid, 'sync', SNAPSHOTS_DOC_ID));
-          if (!snap.exists()) return [];
-          const arr = snap.data()?.snapshots;
-          return Array.isArray(arr) ? arr : [];
+          const localList = this._readLocalSnapshots();
+          if (!activeUser) return localList;
+          try {
+            const snap = await getDoc(doc(db, 'users', activeUser.uid, 'sync', SNAPSHOTS_DOC_ID));
+            if (snap.exists()) {
+              const raw = snap.data()?.stateJson;
+              const arr = raw ? JSON.parse(raw) : snap.data()?.snapshots;
+              if (Array.isArray(arr) && arr.length) return arr;
+            }
+          } catch (e) { console.warn('listSnapshots cloud fallback to local:', e?.message || e); }
+          return localList;
         },
         async saveSnapshot(label = 'อัตโนมัติ', isAuto = false) {
-          if (!activeUser || !window.pomeCloudBridge) return false;
+          if (!window.pomeCloudBridge) return false;
           const cur = window.pomeCloudBridge.getStateSnapshot();
           const rawStr = String(cur?.stateJson || '');
           if (!rawStr) return false;
@@ -5649,7 +5662,7 @@ ${src}`;
           if (isAuto && ps.length === 0) return false;
           const { str: compactedJson } = compactPayloadForCloud(rawStr);
           if (compactedJson.length > 700000) {
-            if (!isAuto) notify('⚠️ ตอนนี้มีขนาดใหญ่เกินกว่าจะเก็บ Cloud Snapshot ได้ กรุณาสำรองเป็นไฟล์ .json แทนครับ');
+            if (!isAuto) notify('⚠️ ตอนนี้มีขนาดใหญ่เกินกว่าจะเก็บ Snapshot ได้ กรุณาสำรองเป็นไฟล์ .json แทนครับ');
             return false;
           }
           const done = ps.filter(x => x && x.done).length;
@@ -5666,24 +5679,25 @@ ${src}`;
             glossaryCount,
             stateJson: compactedJson
           };
+          const existing = await this.listSnapshots();
+          const next = [newEntry, ...existing].slice(0, 5);
+          while (next.length > 1 && new TextEncoder().encode(JSON.stringify(next)).length > 820000) {
+            next.pop();
+          }
+          this._writeLocalSnapshots(next);
+          if (!activeUser) return true;
           try {
-            const existing = await this.listSnapshots();
-            const next = [newEntry, ...existing].slice(0, 5);
-            // Keep total Firestore doc comfortably under 1 MiB (~820 KB)
-            while (next.length > 1 && new TextEncoder().encode(JSON.stringify(next)).length > 820000) {
-              next.pop();
-            }
             await setDoc(doc(db, 'users', activeUser.uid, 'sync', SNAPSHOTS_DOC_ID), {
-              snapshots: next,
+              stateJson: JSON.stringify(next),
               updatedAt: Date.now(),
               updatedBy: deviceId
             });
             lastAutoSnapshotAt = Date.now();
             return true;
           } catch (e) {
-            console.warn('saveSnapshot failed:', e);
-            if (!isAuto) notify('⚠️ บันทึก Cloud Snapshot ไม่สำเร็จ: ' + (e?.message || e));
-            return false;
+            console.warn('saveSnapshot cloud skipped (saved locally):', e?.message || e);
+            lastAutoSnapshotAt = Date.now();
+            return true;
           }
         },
         async restoreSnapshot(snapId) {
