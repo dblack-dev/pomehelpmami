@@ -137,6 +137,9 @@
         <button onclick="jumpToNextUnfinished()" id="jumpNextBtn" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-amber-200/80 dark:bg-amber-900/60 hover:bg-amber-300 text-amber-900 dark:text-amber-200 transition">
           🦴 ไปชุดที่ยังไม่เสร็จ
         </button>
+        <button onclick="toggleHideDoneRows()" id="hideDoneBtn" title="ซ่อนหรือแสดงชุดที่กดเสร็จแล้ว เพื่อให้หน้าจอสั้นลง" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-900/50 hover:bg-teal-200 text-teal-900 dark:text-teal-200 border border-teal-300/70 dark:border-teal-700 transition">
+          🙈 ซ่อนชุดที่เสร็จแล้ว
+        </button>
         <button onclick="toggleBatchMix()" id="batchMixBtn" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition">
           ✨ พี่ตูบ Mix ชุดที่ต่างกัน (&lt;40%)
         </button>
@@ -509,7 +512,10 @@
         <div>
           <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
             <span class="text-xs font-bold dm-muted uppercase">รายการคำศัพท์ในคลัง (<span id="glossCount">0</span> คำ)</span>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openUniverseBibleImport()" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 font-semibold transition">
+                🧬 ดึงจาก Universe Bible
+              </button>
               <button onclick="exportGlossary()" class="dm-select text-xs px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-300 font-medium transition">
                 📤 ส่งออกคลัง (.json)
               </button>
@@ -517,6 +523,27 @@
                 📥 นำเข้าคลัง (.json)
               </button>
               <input type="file" id="importGlossFile" accept=".json" class="hidden" onchange="importGlossary(event)">
+            </div>
+          </div>
+
+          <!-- Universe Bible Import Picker -->
+          <div id="uniBibleImportPanel" class="hidden mb-3 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-indigo-800 dark:text-indigo-200">🧬 ดึงตัวละคร &amp; คำศัพท์จาก Shared Universe Bible (Peachz Hub)</span>
+              <button type="button" onclick="closeUniverseBibleImport()" class="text-stone-400 hover:text-rose-500 font-bold px-1">&times;</button>
+            </div>
+            <div id="pomeUniStatus" class="text-[11px] dm-muted">กำลังโหลดข้อมูลจาก Cloud...</div>
+            <div id="pomeUniControls" class="hidden space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select id="pomeUniSelect" onchange="onPomeUniSelectChange()" class="dm-input px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-700 text-xs font-semibold"></select>
+                <select id="pomeUniStorySelect" onchange="updatePomeUniPreview()" class="dm-input px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-700 text-xs"></select>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <span id="pomeUniPreview" class="text-[11px] dm-muted"></span>
+                <button type="button" onclick="confirmImportUniverseBible()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+                  📥 นำเข้าเข้าคลังคำศัพท์
+                </button>
+              </div>
             </div>
           </div>
           <div id="glossaryList" class="flex flex-col gap-2 max-h-52 overflow-y-auto pr-1"></div>
@@ -554,7 +581,11 @@
         </div>
       </div>
 
-      <div id="previewContent" class="p-6 sm:p-10 overflow-y-auto flex-1 dm-text text-stone-800 leading-loose space-y-5 max-w-3xl mx-auto w-full"></div>
+      <div class="px-5 py-2 bg-amber-50/40 dark:bg-slate-800/60 border-b border-amber-200/60 dark:border-slate-700 text-[11px] dm-muted flex items-center justify-between gap-2">
+        <span>✏️ <strong>แก้คำสดๆ ได้ทันที:</strong> คลิกที่ย่อหน้าใดก็ได้ด้านล่างเพื่อแก้คำผิด ระบบจะอัปเดตกลับไปที่ชุดแปลให้อัตโนมัติก่อนกดส่งไปจัดหน้า</span>
+        <span id="previewEditBadge" class="hidden text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">✓ บันทึกแล้ว</span>
+      </div>
+      <div id="previewContent" class="p-6 sm:p-10 overflow-y-auto flex-1 dm-text text-stone-800 leading-loose space-y-4 max-w-3xl mx-auto w-full"></div>
     </div>
   </div>
 
@@ -669,6 +700,23 @@
             <input type="file" id="importBackupFile" accept=".json" class="hidden" onchange="importFullBackup(event)">
           </div>
         </div>
+
+        <!-- Cloud Snapshots Section (5 Rolling Restore Points) -->
+        <div class="dm-sub p-3.5 rounded-xl bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <p class="text-xs font-bold text-sky-800 dark:text-sky-200 uppercase">☁️ จุดกู้คืนย้อนหลังบน Cloud (Cloud Snapshots สูงสุด 5 จุด)</p>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="createManualCloudSnapshot()" id="btnSaveCloudSnap" class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold rounded-lg transition">
+                📸 บันทึกจุดกู้คืนตอนนี้
+              </button>
+              <button type="button" onclick="refreshCloudSnapshotsUI()" class="dm-select px-2 py-1 bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-semibold rounded-lg transition">
+                🔄 โหลดใหม่
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] dm-muted mb-2.5">ระบบจะเก็บจุดสำรองอัตโนมัติบน Cloud ทุกๆ 10 นาที หรือกดบันทึกเองได้ สามารถกู้คืนย้อนหลังได้จากทุกอุปกรณ์</p>
+          <div id="cloudSnapshotsList" class="space-y-1.5 text-xs dm-muted">กด "🔄 โหลดใหม่" เพื่อดูจุดกู้คืนบน Cloud</div>
+        </div>
       </div>
 
       <div class="dm-card-header px-5 py-3 bg-purple-50/70 border-t border-purple-200 flex justify-end gap-2">
@@ -698,6 +746,7 @@
 
     let batchMixRunning = false;
     let activeRowIdx = 0;
+    let hideDoneRows = false;
     let state = {
       rawSource: '',
       rawAI1: '',
@@ -1994,6 +2043,7 @@ ${contentBlock}
     function updateProgressUI() {
       const badge = document.getElementById('progressBadge');
       const jumpBtn = document.getElementById('jumpNextBtn');
+      const hideDoneBtn = document.getElementById('hideDoneBtn');
       const batchBtn = document.getElementById('batchMixBtn');
       const barWrap = document.getElementById('puppyProgressContainer');
       const bar = document.getElementById('puppyProgressBar');
@@ -2002,6 +2052,7 @@ ${contentBlock}
       if (!state.paragraphs || state.paragraphs.length === 0) {
         badge.classList.add('hidden');
         jumpBtn.classList.add('hidden');
+        if (hideDoneBtn) hideDoneBtn.classList.add('hidden');
         batchBtn.classList.add('hidden');
         barWrap.classList.add('hidden');
         return;
@@ -2028,6 +2079,32 @@ ${contentBlock}
       } else {
         jumpBtn.classList.add('hidden');
       }
+
+      if (hideDoneBtn) {
+        if (doneCount > 0 || hideDoneRows) {
+          hideDoneBtn.classList.remove('hidden');
+          if (hideDoneRows) {
+            hideDoneBtn.textContent = `👁️ แสดงครบทุกชุด (ซ่อนอยู่ ${doneCount})`;
+            hideDoneBtn.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition';
+          } else {
+            hideDoneBtn.textContent = `🙈 ซ่อนชุดที่เสร็จแล้ว (${doneCount})`;
+            hideDoneBtn.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-900/50 hover:bg-teal-200 text-teal-900 dark:text-teal-200 border border-teal-300/70 dark:border-teal-700 transition';
+          }
+        } else {
+          hideDoneBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    function toggleHideDoneRows() {
+      hideDoneRows = !hideDoneRows;
+      renderWorkspace();
+      if (hideDoneRows) {
+        const hiddenCnt = (state.paragraphs || []).filter(p => p.done).length;
+        showToast(`🙈 ซ่อนชุดที่เสร็จแล้ว ${hiddenCnt} ชุด — แสดงเฉพาะชุดที่ยังไม่เสร็จ`);
+      } else {
+        showToast('👁️ แสดงครบทุกชุดแล้วครับ');
+      }
     }
 
     let lastAutoFocusToken = 0;
@@ -2048,18 +2125,29 @@ ${contentBlock}
       if (p.done) {
         card.classList.add('dm-row-done', 'border-[#85CED1]', 'opacity-85');
         card.classList.remove('border-amber-200/80');
+        if (hideDoneRows) card.classList.add('hidden');
         btn.className = 'px-4 py-1.5 rounded-xl bg-[#85CED1] hover:bg-[#70bfc3] text-slate-900 text-xs sm:text-sm font-semibold transition shadow-sm';
         btn.innerHTML = '🐾 เสร็จแล้ว!';
+        if (hideDoneRows && state.paragraphs.every(x => x.done)) {
+          renderWorkspace();
+          showToast('เกลาครบทุกชุดแล้ว เก่งมาก! 🦴🎉');
+          return;
+        }
         if (advanceOnDone) {
-          const nextIdx = idx + 1;
-          if (nextIdx < state.paragraphs.length) {
+          const nextIdx = hideDoneRows
+            ? (() => {
+                const after = state.paragraphs.findIndex((x, i) => i > idx && !x.done);
+                return after !== -1 ? after : state.paragraphs.findIndex(x => !x.done);
+              })()
+            : (idx + 1 < state.paragraphs.length ? idx + 1 : -1);
+          if (nextIdx !== -1 && nextIdx < state.paragraphs.length) {
             focusRowFinal(nextIdx, { scroll: true });
           } else {
             showToast('เกลาถึงชุดสุดท้ายของตอนนี้แล้ว น้องหมารับกระดูกเลย! 🦴🎉');
           }
         }
       } else {
-        card.classList.remove('dm-row-done', 'border-[#85CED1]', 'opacity-85');
+        card.classList.remove('dm-row-done', 'border-[#85CED1]', 'opacity-85', 'hidden');
         card.classList.add('border-amber-200/80');
         btn.className = 'dm-select px-4 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-amber-50 text-stone-600 text-xs sm:text-sm font-medium transition';
         btn.innerHTML = '☐ ยังไม่เสร็จ';
@@ -2355,7 +2443,17 @@ ${contentBlock}
         'dm-diff-3 bg-sky-200/80 px-0.5 rounded'
       ];
 
-      container.innerHTML = state.paragraphs.map((p, idx) => {
+      const allDoneHiddenBanner = (hideDoneRows && state.paragraphs.length > 0 && state.paragraphs.every(p => p.done))
+        ? `<div class="dm-card bg-[#fffdf9] rounded-2xl border-2 border-[#85CED1] p-6 text-center space-y-2 shadow-sm">
+            <div class="text-2xl">🐶🎉</div>
+            <div class="text-sm font-bold dm-text">เกลาเสร็จครบทุกชุดแล้ว (${state.paragraphs.length}/${state.paragraphs.length} ชุด)!</div>
+            <button type="button" onclick="toggleHideDoneRows()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm transition">
+              👁️ แสดงชุดที่เสร็จแล้วทั้งหมด
+            </button>
+          </div>`
+        : '';
+
+      container.innerHTML = allDoneHiddenBanner + state.paragraphs.map((p, idx) => {
         let [ai1Html, ai2Html, ai3Html] = useDiff
           ? computeMultiDiffHtml([p.ai1 || '', p.ai2 || '', p.ai3 || ''], diffClasses)
           : [escapeHtml(p.ai1 || ''), escapeHtml(p.ai2 || ''), escapeHtml(p.ai3 || '')];
@@ -2374,7 +2472,7 @@ ${contentBlock}
         const ai2Tag = p.ai2Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-emerald-200/70 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200">รวม ${p.ai2Merged} บรรทัด</span>` : '';
         const ai3Tag = p.ai3Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-sky-200/70 dark:bg-sky-900/70 text-sky-900 dark:text-sky-200">รวม ${p.ai3Merged} บรรทัด</span>` : '';
 
-        const doneCardClass = p.done ? 'dm-row-done border-[#85CED1] opacity-85' : 'border-amber-200/80';
+        const doneCardClass = (p.done ? 'dm-row-done border-[#85CED1] opacity-85' : 'border-amber-200/80') + (hideDoneRows && p.done ? ' hidden' : '');
         const doneBtnClass = p.done
           ? 'px-4 py-1.5 rounded-xl bg-[#85CED1] hover:bg-[#70bfc3] text-slate-900 text-xs sm:text-sm font-semibold transition shadow-sm'
           : 'dm-select px-4 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-amber-50 text-stone-600 text-xs sm:text-sm font-medium transition';
@@ -2695,6 +2793,7 @@ ${contentBlock}
       renderSavedKeysDropdown();
       renderSavedModels();
       document.getElementById('advisorModal').classList.remove('hidden');
+      refreshCloudSnapshotsUI();
     }
 
     function closeAdvisorSettings() {
@@ -3527,25 +3626,271 @@ ${prevAdvisorInfo}${nextPara}${historyText}
 
     // ================= READING PREVIEW MODE =================
 
+    let previewEditSaveTimer = null;
+
+    function updatePreviewStatsLive() {
+      const text = getCompiledFinalText();
+      const paras = state.paragraphs.filter(p => (p.final || '').trim() !== '');
+      const charCount = text.replace(/\s+/g, '').length;
+      const statsEl = document.getElementById('previewStats');
+      if (statsEl) statsEl.textContent = `${paras.length} ย่อหน้า • ${charCount.toLocaleString()} ตัวอักษร`;
+    }
+
     function openPreviewModal() {
       const text = getCompiledFinalText();
       if (!text) {
         showToast('ยังไม่มีข้อความฉบับสมบูรณ์ให้อ่านตรวจทานครับ');
         return;
       }
-      const paras = state.paragraphs.map(p => (p.final || '').trim()).filter(Boolean);
+      const items = [];
+      state.paragraphs.forEach((p, idx) => {
+        const trimmed = (p.final || '').trim();
+        if (trimmed) items.push({ idx, text: trimmed });
+      });
       const fontClass = state.fontSize || 'text-base';
       const contentEl = document.getElementById('previewContent');
-      contentEl.className = `p-6 sm:p-10 overflow-y-auto flex-1 dm-text text-stone-800 ${fontClass} leading-loose space-y-5 max-w-3xl mx-auto w-full`;
-      contentEl.innerHTML = paras.map(t => `<p class="indent-8 whitespace-pre-wrap">${escapeHtml(t)}</p>`).join('');
+      contentEl.className = `p-6 sm:p-10 overflow-y-auto flex-1 dm-text text-stone-800 ${fontClass} leading-loose space-y-4 max-w-3xl mx-auto w-full`;
+      contentEl.innerHTML = items.map(it => `
+        <div class="group relative rounded-xl px-3 py-1.5 -mx-3 hover:bg-amber-50/70 dark:hover:bg-slate-800/60 transition">
+          <span class="pointer-events-none select-none absolute -top-2 right-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-200/90 dark:bg-slate-700 text-amber-900 dark:text-amber-200 font-semibold transition">ชุดที่ ${it.idx + 1} · คลิกแก้คำได้</span>
+          <p data-preview-idx="${it.idx}" contenteditable="true" spellcheck="false" class="indent-8 whitespace-pre-wrap outline-none focus:ring-2 focus:ring-amber-400/70 rounded-lg px-1.5 py-0.5 cursor-text">${escapeHtml(it.text)}</p>
+        </div>
+      `).join('');
 
-      const charCount = text.replace(/\s+/g, '').length;
-      document.getElementById('previewStats').textContent = `${paras.length} ย่อหน้า • ${charCount.toLocaleString()} ตัวอักษร`;
+      contentEl.querySelectorAll('[data-preview-idx]').forEach((pEl) => {
+        const idx = Number(pEl.getAttribute('data-preview-idx'));
+        const syncFromPreview = () => {
+          if (!state.paragraphs[idx]) return;
+          const nextVal = String(pEl.innerText || '').replace(/\r\n/g, '\n');
+          if (state.paragraphs[idx].final !== nextVal) {
+            state.paragraphs[idx].final = nextVal;
+            const ta = document.getElementById(`final-${idx}`);
+            if (ta) {
+              ta.value = nextVal;
+              autoGrowTextarea(ta);
+            }
+            updatePreviewStatsLive();
+            clearTimeout(previewEditSaveTimer);
+            previewEditSaveTimer = setTimeout(() => {
+              saveState();
+              const badge = document.getElementById('previewEditBadge');
+              if (badge) {
+                badge.classList.remove('hidden');
+                clearTimeout(badge._t);
+                badge._t = setTimeout(() => badge.classList.add('hidden'), 1800);
+              }
+            }, 350);
+          }
+        };
+        pEl.addEventListener('input', syncFromPreview);
+        pEl.addEventListener('blur', () => {
+          syncFromPreview();
+          clearTimeout(previewEditSaveTimer);
+          saveState();
+        });
+        pEl.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const plain = (e.clipboardData || window.clipboardData)?.getData('text/plain') || '';
+          document.execCommand('insertText', false, plain);
+        });
+      });
+
+      updatePreviewStatsLive();
       document.getElementById('previewModal').classList.remove('hidden');
     }
 
     function closePreviewModal() {
       document.getElementById('previewModal').classList.add('hidden');
+    }
+
+    // ================= UNIVERSE BIBLE IMPORT & CLOUD SNAPSHOTS UI =================
+    let cachedPomeUniverseStore = null;
+
+    function splitUniStories(str) {
+      return String(str || '').split(/[,，、/|]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function closeUniverseBibleImport() {
+      document.getElementById('uniBibleImportPanel')?.classList.add('hidden');
+    }
+
+    async function openUniverseBibleImport() {
+      const panel = document.getElementById('uniBibleImportPanel');
+      const statusEl = document.getElementById('pomeUniStatus');
+      const controlsEl = document.getElementById('pomeUniControls');
+      if (!panel) return;
+      panel.classList.remove('hidden');
+      controlsEl?.classList.add('hidden');
+      if (statusEl) statusEl.textContent = '⏳ กำลังดึงข้อมูลจาก Shared Universe Bible บน Cloud...';
+
+      if (!window.pomeCloudExtras?.fetchUniverseBible) {
+        if (statusEl) statusEl.textContent = '⚠️ กรุณาเข้าสู่ระบบ Google Cloud ก่อนดึงข้อมูลจาก Universe Bible';
+        return;
+      }
+      try {
+        const store = await window.pomeCloudExtras.fetchUniverseBible();
+        if (!store || !Array.isArray(store.universes) || store.universes.length === 0) {
+          if (statusEl) statusEl.textContent = 'ยังไม่มีข้อมูลใน Shared Universe Bible (ไปสร้างหรือเพิ่มข้อมูลที่ Peachz Hub ก่อนนะครับ)';
+          return;
+        }
+        cachedPomeUniverseStore = store;
+        const uniSel = document.getElementById('pomeUniSelect');
+        if (uniSel) {
+          uniSel.innerHTML = store.universes.map(u => {
+            const cnt = (u.characters?.length || 0) + (u.glossary?.length || 0);
+            return `<option value="${escapeHtml(u.id)}">🌌 ${escapeHtml(u.name || 'จักรวาล')} (${cnt} รายการ)</option>`;
+          }).join('');
+          if (store.activeUniverseId && store.universes.some(u => u.id === store.activeUniverseId)) {
+            uniSel.value = store.activeUniverseId;
+          }
+        }
+        onPomeUniSelectChange();
+        if (statusEl) statusEl.textContent = 'เลือกจักรวาลและเรื่องที่ต้องการดึงเข้าคลังคำศัพท์ของงานนี้:';
+        controlsEl?.classList.remove('hidden');
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '⚠️ โหลด Universe Bible ไม่สำเร็จ: ' + (err?.message || err);
+      }
+    }
+
+    function getSelectedPomeUniverse() {
+      if (!cachedPomeUniverseStore?.universes?.length) return null;
+      const id = document.getElementById('pomeUniSelect')?.value;
+      return cachedPomeUniverseStore.universes.find(u => u.id === id) || cachedPomeUniverseStore.universes[0];
+    }
+
+    function onPomeUniSelectChange() {
+      const uni = getSelectedPomeUniverse();
+      const storySel = document.getElementById('pomeUniStorySelect');
+      if (!uni || !storySel) return;
+      const stories = new Set();
+      splitUniStories(uni.novels).forEach(s => stories.add(s));
+      (uni.characters || []).forEach(c => splitUniStories(c.stories).forEach(s => stories.add(s)));
+      (uni.glossary || []).forEach(g => splitUniStories(g.stories).forEach(s => stories.add(s)));
+      const sorted = Array.from(stories).sort((a, b) => a.localeCompare(b, 'th'));
+      storySel.innerHTML = `<option value="all">📚 ทุกเรื่องในจักรวาลนี้</option>` +
+        sorted.map(s => `<option value="${escapeHtml(s)}">📖 ${escapeHtml(s)}</option>`).join('');
+      updatePomeUniPreview();
+    }
+
+    function collectPomeUniTerms() {
+      const uni = getSelectedPomeUniverse();
+      if (!uni) return [];
+      const storyF = document.getElementById('pomeUniStorySelect')?.value || 'all';
+      const matchStory = (storiesStr, fallbackNote = '') => {
+        if (storyF === 'all') return true;
+        const target = storyF.toLowerCase();
+        if (splitUniStories(storiesStr).some(s => s.toLowerCase() === target)) return true;
+        if (fallbackNote && String(fallbackNote).trim().toLowerCase() === target) return true;
+        return false;
+      };
+      const out = [];
+      (uni.characters || []).forEach(c => {
+        if (!matchStory(c.stories)) return;
+        const find = String(c.origName || '').trim();
+        const replace = [c.thaiName, c.surname].filter(Boolean).join(' ').trim();
+        if (find && replace) out.push({ find, replace });
+      });
+      (uni.glossary || []).forEach(g => {
+        if (!matchStory(g.stories, g.note)) return;
+        const find = String(g.orig || '').trim();
+        const replace = String(g.thai || '').trim();
+        if (find && replace) out.push({ find, replace });
+      });
+      return out;
+    }
+
+    function updatePomeUniPreview() {
+      const el = document.getElementById('pomeUniPreview');
+      if (!el) return;
+      const terms = collectPomeUniTerms();
+      el.textContent = `พบศัพท์และชื่อตัวละครที่นำเข้าได้ ${terms.length.toLocaleString()} รายการ (ไม่ทับคำซ้ำที่มีอยู่แล้ว)`;
+    }
+
+    function confirmImportUniverseBible() {
+      const terms = collectPomeUniTerms();
+      if (!terms.length) {
+        showToast('ไม่พบคำศัพท์ที่มีทั้งคำต้นฉบับและคำแปลไทยในตัวเลือกนี้ครับ');
+        return;
+      }
+      if (!Array.isArray(state.glossary)) state.glossary = [];
+      let added = 0;
+      terms.forEach(item => {
+        const exists = state.glossary.some(g => g.find === item.find && g.replace === item.replace);
+        if (!exists) {
+          state.glossary.push({ find: item.find, replace: item.replace });
+          added++;
+        }
+      });
+      if (added > 0) {
+        saveState();
+        renderGlossaryList();
+      }
+      closeUniverseBibleImport();
+      showToast(added > 0
+        ? `🧬 นำเข้าศัพท์จาก Universe Bible เพิ่ม ${added} คำเรียบร้อยแล้ว!`
+        : 'คำศัพท์ทั้งหมดมีอยู่ในคลังแล้วครับ');
+    }
+
+    async function refreshCloudSnapshotsUI() {
+      const listEl = document.getElementById('cloudSnapshotsList');
+      if (!listEl) return;
+      if (!window.pomeCloudExtras?.listSnapshots) {
+        listEl.innerHTML = '<div class="text-[11px] dm-muted">กรุณาเข้าสู่ระบบ Cloud เพื่อดูจุดกู้คืนย้อนหลัง</div>';
+        return;
+      }
+      listEl.innerHTML = '<div class="text-[11px] dm-muted">⏳ กำลังโหลดรายการจุดกู้คืนบน Cloud...</div>';
+      try {
+        const snaps = await window.pomeCloudExtras.listSnapshots();
+        if (!snaps || snaps.length === 0) {
+          listEl.innerHTML = '<div class="text-[11px] dm-muted">ยังไม่มีจุดกู้คืนบน Cloud — กด "📸 บันทึกจุดกู้คืนตอนนี้" เพื่อสร้างจุดแรกได้เลย</div>';
+          return;
+        }
+        listEl.innerHTML = snaps.map(s => {
+          const dt = new Date(s.createdAt || Date.now());
+          const timeStr = dt.toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+          return `
+            <div class="dm-card bg-white/90 border border-sky-200/80 dark:border-slate-700 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-semibold dm-text truncate">${escapeHtml(s.jobTitle || 'งานปัจจุบัน')} ${s.label ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-200 ml-1">${escapeHtml(s.label)}</span>` : ''}</div>
+                <div class="text-[11px] dm-muted">🕒 ${escapeHtml(timeStr)} · เกลาแล้ว ${s.done || 0}/${s.total || 0} ชุด · ศัพท์ ${s.glossaryCount || 0} คำ</div>
+              </div>
+              <button type="button" onclick="restoreCloudSnapshotById('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold shrink-0 transition">
+                ⏪ กู้คืนจุดนี้
+              </button>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        listEl.innerHTML = `<div class="text-[11px] text-rose-500">โหลดจุดกู้คืนไม่สำเร็จ: ${escapeHtml(err?.message || String(err))}</div>`;
+      }
+    }
+
+    async function createManualCloudSnapshot() {
+      if (!window.pomeCloudExtras?.saveSnapshot) {
+        showToast('กรุณาเข้าสู่ระบบ Cloud ก่อนบันทึกจุดกู้คืนครับ');
+        return;
+      }
+      const btn = document.getElementById('btnSaveCloudSnap');
+      if (btn) { btn.disabled = true; btn.textContent = 'กำลังบันทึก...'; }
+      try {
+        const ok = await window.pomeCloudExtras.saveSnapshot('บันทึกเอง', false);
+        if (ok) {
+          showToast('📸 บันทึกจุดกู้คืนขึ้น Cloud เรียบร้อยแล้ว');
+          await refreshCloudSnapshotsUI();
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '📸 บันทึกจุดกู้คืนตอนนี้'; }
+      }
+    }
+
+    async function restoreCloudSnapshotById(snapId) {
+      if (!window.pomeCloudExtras?.restoreSnapshot) return;
+      if (!confirm('ต้องการกู้คืนข้อมูลจากจุดกู้คืนนี้ไหม?\n(ระบบจะสำรองข้อมูลปัจจุบันในเครื่องเก็บไว้ในปุ่ม "⏪ กู้คืนข้อมูลก่อนซิงค์" ให้อัตโนมัติก่อนกู้คืนครับ)')) return;
+      const ok = await window.pomeCloudExtras.restoreSnapshot(snapId);
+      if (ok) {
+        closeAdvisorSettings();
+        showToast('⏪ กู้คืนข้อมูลจาก Cloud Snapshot เรียบร้อยแล้ว!');
+      }
     }
 
     // ================= EXPORT (.TXT & PURE-JS .DOCX) =================
@@ -5119,6 +5464,8 @@ ${src}`;
     const SYNC_DOC_ID = 'pomeTranslatorState';
     const JOBS_INDEX_DOC_ID = 'pomeTranslatorJobsIndex';
     const JOB_DOC_PREFIX = 'pomeTranslatorJob_';
+    const SNAPSHOTS_DOC_ID = 'pomeTranslatorSnapshots';
+    const UNIVERSE_BIBLE_DOC_ID = 'peachzUniverseBible';
     const DEVICE_KEY = 'pome_cloud_device_id';
     const deviceId = (() => {
       try {
@@ -5261,6 +5608,98 @@ ${src}`;
           try {
             await deleteDoc(doc(db, 'users', activeUser.uid, 'sync', JOB_DOC_PREFIX + jobId));
           } catch (e) { console.warn('deleteJobFromCloud failed:', e); }
+        }
+      };
+
+      let lastAutoSnapshotAt = 0;
+
+      window.pomeCloudExtras = {
+        async fetchUniverseBible() {
+          if (!activeUser) return null;
+          const uid = activeUser.uid;
+          const snap = await getDoc(doc(db, 'users', uid, 'sync', UNIVERSE_BIBLE_DOC_ID));
+          if (!snap.exists()) return null;
+          const data = snap.data() || {};
+          let rawJson = data.stateJson || '';
+          if (data.chunked && Number(data.chunkCount) > 0) {
+            const parts = [];
+            for (let i = 0; i < Number(data.chunkCount); i++) {
+              const pSnap = await getDoc(doc(db, 'users', uid, 'sync', `${UNIVERSE_BIBLE_DOC_ID}_c${i}`));
+              if (pSnap.exists()) parts.push(String(pSnap.data()?.chunk || ''));
+            }
+            rawJson = parts.join('');
+          }
+          try { return JSON.parse(rawJson); } catch (_) { return null; }
+        },
+        async listSnapshots() {
+          if (!activeUser) return [];
+          const snap = await getDoc(doc(db, 'users', activeUser.uid, 'sync', SNAPSHOTS_DOC_ID));
+          if (!snap.exists()) return [];
+          const arr = snap.data()?.snapshots;
+          return Array.isArray(arr) ? arr : [];
+        },
+        async saveSnapshot(label = 'อัตโนมัติ', isAuto = false) {
+          if (!activeUser || !window.pomeCloudBridge) return false;
+          const cur = window.pomeCloudBridge.getStateSnapshot();
+          const rawStr = String(cur?.stateJson || '');
+          if (!rawStr) return false;
+          let parsed = null;
+          try { parsed = JSON.parse(rawStr); } catch (_) { return false; }
+          const ps = Array.isArray(parsed?.paragraphs) ? parsed.paragraphs : [];
+          if (isAuto && ps.length === 0) return false;
+          const { str: compactedJson } = compactPayloadForCloud(rawStr);
+          if (compactedJson.length > 700000) {
+            if (!isAuto) notify('⚠️ ตอนนี้มีขนาดใหญ่เกินกว่าจะเก็บ Cloud Snapshot ได้ กรุณาสำรองเป็นไฟล์ .json แทนครับ');
+            return false;
+          }
+          const done = ps.filter(x => x && x.done).length;
+          const glossaryCount = Array.isArray(parsed?.glossary) ? parsed.glossary.length : 0;
+          const activeJobLabelEl = document.getElementById('activeJobLabel');
+          const jobTitle = (activeJobLabelEl?.textContent || '').trim() || 'งานปัจจุบัน';
+          const newEntry = {
+            id: 'snap_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            createdAt: Date.now(),
+            label: label || 'อัตโนมัติ',
+            jobTitle,
+            done,
+            total: ps.length,
+            glossaryCount,
+            stateJson: compactedJson
+          };
+          try {
+            const existing = await this.listSnapshots();
+            const next = [newEntry, ...existing].slice(0, 5);
+            // Keep total Firestore doc comfortably under 1 MiB (~820 KB)
+            while (next.length > 1 && new TextEncoder().encode(JSON.stringify(next)).length > 820000) {
+              next.pop();
+            }
+            await setDoc(doc(db, 'users', activeUser.uid, 'sync', SNAPSHOTS_DOC_ID), {
+              snapshots: next,
+              updatedAt: Date.now(),
+              updatedBy: deviceId
+            });
+            lastAutoSnapshotAt = Date.now();
+            return true;
+          } catch (e) {
+            console.warn('saveSnapshot failed:', e);
+            if (!isAuto) notify('⚠️ บันทึก Cloud Snapshot ไม่สำเร็จ: ' + (e?.message || e));
+            return false;
+          }
+        },
+        async restoreSnapshot(snapId) {
+          if (!activeUser || !window.pomeCloudBridge) return false;
+          const list = await this.listSnapshots();
+          const target = list.find(s => s.id === snapId);
+          if (!target || !target.stateJson) {
+            notify('ไม่พบจุดกู้คืนที่เลือกบน Cloud');
+            return false;
+          }
+          const ok = window.pomeCloudBridge.applyRemoteState(target.stateJson, Date.now());
+          if (ok) {
+            const fresh = window.pomeCloudBridge.getStateSnapshot();
+            await pushToCloud(activeUser, fresh.stateJson, Date.now());
+          }
+          return ok;
         }
       };
 
@@ -5418,6 +5857,11 @@ ${src}`;
             updatedBy: deviceId
           });
           if (cloudSyncBadge) cloudSyncBadge.textContent = compacted ? `ซิงค์ Cloud (บีบอัด) ${formatHHMM(ts)}` : `ซิงค์ Cloud ${formatHHMM(ts)}`;
+          // Auto-capture a Cloud Snapshot at most once every 10 minutes
+          if (Date.now() - lastAutoSnapshotAt > 10 * 60 * 1000) {
+            lastAutoSnapshotAt = Date.now();
+            window.pomeCloudExtras?.saveSnapshot('อัตโนมัติ', true).catch(() => {});
+          }
         } catch (err) {
           console.warn('Firestore write failed:', err);
           if (cloudSyncBadge) cloudSyncBadge.textContent = 'รอซิงค์ Cloud';

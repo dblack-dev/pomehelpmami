@@ -3,7 +3,7 @@
  * - CDN (Tailwind / Google Fonts): stale-while-revalidate
  * - Firebase / Google Auth / Firestore / Gemini APIs: à¸œà¹ˆà¸²à¸™à¹€à¸™à¹‡à¸•à¸•à¸£à¸‡ à¹† à¹„à¸¡à¹ˆà¹à¸„à¸Š
  */
-const VERSION = 'v1.8.2';
+const VERSION = 'v1.9.0';
 const SHELL_CACHE = `pomehelpmami-shell-${VERSION}`;
 const RUNTIME_CACHE = `pomehelpmami-runtime-${VERSION}`;
 
