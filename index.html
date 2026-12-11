@@ -42,6 +42,7 @@
     html.dark .dm-diff-1 { background-color: rgba(245, 158, 11, 0.28) !important; color: #fef3c7 !important; }
     html.dark .dm-diff-2 { background-color: rgba(16, 185, 129, 0.28) !important; color: #d1fae5 !important; }
     html.dark .dm-diff-3 { background-color: rgba(14, 165, 233, 0.28) !important; color: #e0f2fe !important; }
+    html.dark .dm-diff-4 { background-color: rgba(168, 85, 247, 0.28) !important; color: #f3e8ff !important; }
     .dm-row-done { border-color: #85CED1 !important; }
     .dm-row-done .dm-card-header { background-color: rgba(133, 206, 209, 0.24) !important; }
     html.dark .dm-row-done { border-color: #85CED1 !important; }
@@ -137,8 +138,11 @@
         <button onclick="jumpToNextUnfinished()" id="jumpNextBtn" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-amber-200/80 dark:bg-amber-900/60 hover:bg-amber-300 text-amber-900 dark:text-amber-200 transition">
           🦴 ไปชุดที่ยังไม่เสร็จ
         </button>
-        <button onclick="toggleHideDoneRows()" id="hideDoneBtn" title="ซ่อนหรือแสดงชุดที่กดเสร็จแล้ว เพื่อให้หน้าจอสั้นลง" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-900/50 hover:bg-teal-200 text-teal-900 dark:text-teal-200 border border-teal-300/70 dark:border-teal-700 transition">
+        <button onclick="toggleHideDoneRows()" id="hideDoneBtn" title="ซ่อนหรือแสดงชุดที่กดเสร็จแล้ว เพื่อให้หน้าจอสั้นลงและประหยัด RAM" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-900/50 hover:bg-teal-200 text-teal-900 dark:text-teal-200 border border-teal-300/70 dark:border-teal-700 transition">
           🙈 ซ่อนชุดที่เสร็จแล้ว
+        </button>
+        <button onclick="toggleAI4Slot()" id="toggleAI4ToolbarBtn" type="button" title="เปิดหรือปิดช่องวางและเทียบคำแปล AI เฉพาะกิจ (ช่องที่ 4)" class="dm-select text-xs font-medium px-2.5 py-1 rounded-full bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800 transition">
+          🦊 ช่อง AI 4: ปิด
         </button>
         <button onclick="toggleBatchMix()" id="batchMixBtn" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition">
           ✨ พี่ตูบ Mix ชุดที่ต่างกัน (&lt;40%)
@@ -404,14 +408,17 @@
             <span class="dm-muted text-stone-500 font-medium">โหมดจัดเรียง:</span>
             <select id="alignMode" class="dm-select bg-stone-50 border border-stone-300 rounded-lg px-2 py-1 text-stone-700 font-medium">
               <option value="anchor" selected>📌 ยึดต้นฉบับเป็นหลัก (จัดรูป AI ทุกตัวให้ตรงต้นฉบับ)</option>
-              <option value="smart">🧠 จับคู่เนื้อหา AI 3 ตัว (กรณีไม่ใส่ต้นฉบับ)</option>
+              <option value="smart">🧠 จับคู่เนื้อหา AI (กรณีไม่ใส่ต้นฉบับ)</option>
               <option value="index">🔢 เรียงตามลำดับ 1 ต่อ 1</option>
             </select>
           </div>
+          <button id="toggleAI4InputBtn" type="button" onclick="toggleAI4Slot()" title="เปิดหรือปิดช่องวางคำแปล AI เฉพาะกิจ (ช่องที่ 4)" class="dm-select text-xs font-semibold px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800 transition">
+            🦊 + เปิดช่อง AI 4 เฉพาะกิจ
+          </button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+      <div id="inputColsGrid" class="grid grid-cols-1 md:grid-cols-4 gap-3">
         <div class="flex flex-col">
           <div class="flex items-center justify-between mb-1.5 h-8">
             <label class="dm-muted text-xs font-semibold text-stone-500 uppercase truncate">📄 ต้นฉบับ (แกนหลักจัดรูปแบบ)</label>
@@ -448,6 +455,16 @@
           <button id="btnSendAI3ToPeachzHaus" type="button" onclick="sendSlotToPeachzHaus(3)" title="ส่งคำแปลในช่องนี้ตรงไปจัดหน้าใน Peachz Haus Studio ทันที" class="w-full mb-1.5 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/40 dark:hover:bg-rose-800/60 border border-rose-200 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-xs font-semibold transition flex items-center justify-center gap-1">🍑 ส่งไปจัดหน้า</button>
           <textarea id="rawAI3" oninput="updateLiveInputStats(true)" rows="26" placeholder="วางคำแปลจาก AI ตัวที่ 3 ที่นี่..." class="dm-input w-full p-3 text-sm leading-relaxed border border-sky-300 bg-sky-50/25 rounded-xl focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none resize-y h-[62vh] min-h-[500px]"></textarea>
           <div id="stat-ai3" class="text-[11px] dm-muted text-stone-400 mt-1 px-1">0 ย่อหน้า • 0 ตัวอักษร</div>
+        </div>
+
+        <div id="ai4InputCol" class="hidden flex flex-col">
+          <div class="flex items-center gap-1.5 mb-1.5 h-8">
+            <span class="text-xs font-bold text-violet-600 dark:text-violet-400 shrink-0">🦊 ชื่อ:</span>
+            <input type="text" id="nameAI4" oninput="updateAIName(4, this.value)" placeholder="เช่น DeepSeek / AI 4" class="dm-input w-full px-2.5 py-1 text-sm font-semibold text-violet-800 dark:text-violet-300 bg-violet-50/70 border border-violet-300 rounded-lg focus:ring-2 focus:ring-violet-500 outline-none">
+          </div>
+          <button id="btnSendAI4ToPeachzHaus" type="button" onclick="sendSlotToPeachzHaus(4)" title="ส่งคำแปลในช่องนี้ตรงไปจัดหน้าใน Peachz Haus Studio ทันที" class="w-full mb-1.5 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/40 dark:hover:bg-rose-800/60 border border-rose-200 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-xs font-semibold transition flex items-center justify-center gap-1">🍑 ส่งไปจัดหน้า</button>
+          <textarea id="rawAI4" oninput="updateLiveInputStats(true)" rows="26" placeholder="วางคำแปลจาก AI เฉพาะกิจ (ตัวที่ 4) ที่นี่..." class="dm-input w-full p-3 text-sm leading-relaxed border border-violet-300 bg-violet-50/25 rounded-xl focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none resize-y h-[62vh] min-h-[500px]"></textarea>
+          <div id="stat-ai4" class="text-[11px] dm-muted text-stone-400 mt-1 px-1">0 ย่อหน้า • 0 ตัวอักษร</div>
         </div>
       </div>
 
@@ -752,9 +769,12 @@
       rawAI1: '',
       rawAI2: '',
       rawAI3: '',
+      rawAI4: '',
+      enableAI4: false,
       ai1Name: 'AI 1',
       ai2Name: 'AI 2',
       ai3Name: 'AI 3',
+      ai4Name: 'AI 4',
       alignMode: 'anchor',
       paragraphs: [],
       glossary: [],
@@ -812,6 +832,45 @@
       });
     }
 
+    function applyAI4UI() {
+      const enabled = !!state.enableAI4;
+      const col = document.getElementById('ai4InputCol');
+      const grid = document.getElementById('inputColsGrid');
+      const toolbarBtn = document.getElementById('toggleAI4ToolbarBtn');
+      const inputBtn = document.getElementById('toggleAI4InputBtn');
+      if (col) col.classList.toggle('hidden', !enabled);
+      if (grid) {
+        grid.classList.toggle('md:grid-cols-4', !enabled);
+        grid.classList.toggle('md:grid-cols-5', enabled);
+      }
+      if (toolbarBtn) {
+        toolbarBtn.textContent = enabled ? '🦊 ช่อง AI 4: เปิด' : '🦊 ช่อง AI 4: ปิด';
+        toolbarBtn.className = enabled
+          ? 'text-xs font-semibold px-2.5 py-1 rounded-full bg-violet-600 hover:bg-violet-700 text-white shadow-sm transition'
+          : 'dm-select text-xs font-medium px-2.5 py-1 rounded-full bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800 transition';
+      }
+      if (inputBtn) {
+        inputBtn.textContent = enabled ? '🦊 ปิดช่อง AI 4 เฉพาะกิจ' : '🦊 + เปิดช่อง AI 4 เฉพาะกิจ';
+        inputBtn.className = enabled
+          ? 'text-xs font-semibold px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white shadow-sm transition'
+          : 'dm-select text-xs font-semibold px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800 transition';
+      }
+    }
+
+    function toggleAI4Slot() {
+      state.enableAI4 = !state.enableAI4;
+      applyAI4UI();
+      updateLiveInputStats();
+      saveState();
+      if (state.paragraphs && state.paragraphs.length > 0) {
+        renderWorkspace();
+      }
+      if (typeof checkPomeIncomingHandoff === 'function') checkPomeIncomingHandoff();
+      showToast(state.enableAI4
+        ? '🦊 เปิดช่อง AI 4 เฉพาะกิจแล้ว (แสดงทั้งช่องวางและหน้าเทียบ 4 คอลัมน์)'
+        : '🦊 ปิดช่อง AI 4 แล้ว (กลับเป็น 3 คอลัมน์และไม่สร้าง DOM ช่อง 4)');
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       if (typeof initJobManager === 'function') initJobManager();
@@ -820,12 +879,15 @@
       document.getElementById('nameAI1').value = state.ai1Name || 'AI 1';
       document.getElementById('nameAI2').value = state.ai2Name || 'AI 2';
       document.getElementById('nameAI3').value = state.ai3Name || 'AI 3';
+      if (document.getElementById('nameAI4')) document.getElementById('nameAI4').value = state.ai4Name || 'AI 4';
       document.getElementById('rawSource').value = state.rawSource || '';
       document.getElementById('rawAI1').value = state.rawAI1 || '';
       document.getElementById('rawAI2').value = state.rawAI2 || '';
       document.getElementById('rawAI3').value = state.rawAI3 || '';
+      if (document.getElementById('rawAI4')) document.getElementById('rawAI4').value = state.rawAI4 || '';
       document.getElementById('alignMode').value = state.alignMode || 'anchor';
       document.getElementById('fontSizeSelect').value = state.fontSize || 'text-base';
+      applyAI4UI();
 
       updateQuickSwitchLabel();
       updateLiveInputStats();
@@ -901,7 +963,7 @@
       }
       if ((e.ctrlKey || e.metaKey) && isEnterKeyEvent(e) && !isAnyModalOpen()) {
         const target = e.target;
-        const rawIds = ['rawSource', 'rawAI1', 'rawAI2', 'rawAI3'];
+        const rawIds = ['rawSource', 'rawAI1', 'rawAI2', 'rawAI3', 'rawAI4'];
         if (target && rawIds.includes(target.id)) return;
         const rowEl = target && typeof target.closest === 'function' ? target.closest('[id^="row-"]') : null;
         let idx = rowEl ? parseInt(rowEl.id.replace('row-', ''), 10) : activeRowIdx;
@@ -951,6 +1013,8 @@
       state.rawAI1 = document.getElementById('rawAI1').value;
       state.rawAI2 = document.getElementById('rawAI2').value;
       state.rawAI3 = document.getElementById('rawAI3').value;
+      const rawAI4El = document.getElementById('rawAI4');
+      if (rawAI4El) state.rawAI4 = rawAI4El.value;
       state.alignMode = document.getElementById('alignMode').value;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       if (typeof syncCurrentJobToLocalStore === 'function') syncCurrentJobToLocalStore();
@@ -1118,8 +1182,9 @@
       const a1 = document.getElementById('rawAI1').value;
       const a2 = document.getElementById('rawAI2').value;
       const a3 = document.getElementById('rawAI3').value;
+      const a4 = state.enableAI4 ? (document.getElementById('rawAI4')?.value || '') : '';
 
-      const aiLens = [a1, a2, a3].map(t => t.replace(/\s+/g, '').length).filter(l => l > 0);
+      const aiLens = (state.enableAI4 ? [a1, a2, a3, a4] : [a1, a2, a3]).map(t => t.replace(/\s+/g, '').length).filter(l => l > 0);
       const avgAiLen = aiLens.length > 0 ? aiLens.reduce((s, v) => s + v, 0) / aiLens.length : 0;
 
       const formatStat = (text, checkDrop) => {
@@ -1136,6 +1201,8 @@
       document.getElementById('stat-ai1').innerHTML = formatStat(a1, true);
       document.getElementById('stat-ai2').innerHTML = formatStat(a2, true);
       document.getElementById('stat-ai3').innerHTML = formatStat(a3, true);
+      const statAi4El = document.getElementById('stat-ai4');
+      if (statAi4El && state.enableAI4) statAi4El.innerHTML = formatStat(a4, true);
 
       if (fromUserInput) scheduleInputAutoSave();
     }
@@ -1160,7 +1227,8 @@
       const translations = [
         document.getElementById('rawAI1').value.trim(),
         document.getElementById('rawAI2').value.trim(),
-        document.getElementById('rawAI3').value.trim()
+        document.getElementById('rawAI3').value.trim(),
+        state.enableAI4 ? (document.getElementById('rawAI4')?.value.trim() || '') : ''
       ].filter(Boolean);
 
       translations.sort((a, b) => b.length - a.length);
@@ -1795,10 +1863,11 @@ ${contentBlock}
       return result;
     }
 
-    function alignAllToMasterSource(srcArr, ai1Arr, ai2Arr, ai3Arr) {
+    function alignAllToMasterSource(srcArr, ai1Arr, ai2Arr, ai3Arr, ai4Arr = []) {
       const m1 = alignSingleAIToMasterSource(srcArr, ai1Arr);
       const m2 = alignSingleAIToMasterSource(srcArr, ai2Arr);
       const m3 = alignSingleAIToMasterSource(srcArr, ai3Arr);
+      const m4 = ai4Arr.length > 0 ? alignSingleAIToMasterSource(srcArr, ai4Arr) : srcArr.map(() => ({ text: '', count: 0 }));
 
       return srcArr.map((srcText, i) => ({
         source: srcText,
@@ -1806,10 +1875,12 @@ ${contentBlock}
         ai1: m1[i].text,
         ai2: m2[i].text,
         ai3: m3[i].text,
+        ai4: m4[i].text,
         ai1Merged: m1[i].count,
         ai2Merged: m2[i].count,
         ai3Merged: m3[i].count,
-        similarity: computeRowSimilarity([m1[i].text, m2[i].text, m3[i].text])
+        ai4Merged: m4[i].count,
+        similarity: computeRowSimilarity(state.enableAI4 ? [m1[i].text, m2[i].text, m3[i].text, m4[i].text] : [m1[i].text, m2[i].text, m3[i].text])
       }));
     }
 
@@ -1833,12 +1904,13 @@ ${contentBlock}
       if (field === 'ai1') return getAIName(1);
       if (field === 'ai2') return getAIName(2);
       if (field === 'ai3') return getAIName(3);
+      if (field === 'ai4') return getAIName(4);
       return field;
     }
 
     function recomputeSimilarities() {
       state.paragraphs.forEach(p => {
-        p.similarity = computeRowSimilarity([p.ai1, p.ai2, p.ai3]);
+        p.similarity = computeRowSimilarity(state.enableAI4 ? [p.ai1, p.ai2, p.ai3, p.ai4] : [p.ai1, p.ai2, p.ai3]);
       });
     }
 
@@ -1915,9 +1987,10 @@ ${contentBlock}
       const ai1Arr = splitParagraphs(document.getElementById('rawAI1').value);
       const ai2Arr = splitParagraphs(document.getElementById('rawAI2').value);
       const ai3Arr = splitParagraphs(document.getElementById('rawAI3').value);
+      const ai4Arr = state.enableAI4 ? splitParagraphs(document.getElementById('rawAI4')?.value || '') : [];
       let mode = document.getElementById('alignMode').value;
 
-      if (ai1Arr.length === 0 && ai2Arr.length === 0 && ai3Arr.length === 0 && srcArr.length === 0) {
+      if (ai1Arr.length === 0 && ai2Arr.length === 0 && ai3Arr.length === 0 && ai4Arr.length === 0 && srcArr.length === 0) {
         showToast('โฮ่ง! กรุณาวางข้อความอย่างน้อย 1 ช่องก่อนนะครับ 🐶');
         return;
       }
@@ -1935,23 +2008,39 @@ ${contentBlock}
 
       let rows = [];
       if (mode === 'anchor') {
-        rows = alignAllToMasterSource(srcArr, ai1Arr, ai2Arr, ai3Arr);
+        rows = alignAllToMasterSource(srcArr, ai1Arr, ai2Arr, ai3Arr, ai4Arr);
       } else if (mode === 'smart') {
         const aligned = alignThreeByContent(ai1Arr, ai2Arr, ai3Arr);
+        if (ai4Arr.length > 0) {
+          if (aligned.length > 0) {
+            const m4 = alignSingleAIToMasterSource(aligned.map(r => r.ai1 || r.ai2 || r.ai3 || ''), ai4Arr);
+            aligned.forEach((r, i) => {
+              r.ai4 = m4[i].text;
+              r.ai4Merged = m4[i].count;
+              r.similarity = computeRowSimilarity([r.ai1, r.ai2, r.ai3, r.ai4]);
+            });
+          } else {
+            ai4Arr.forEach(a4 => {
+              aligned.push({ ai1: '', ai2: '', ai3: '', ai4: a4, ai1Merged: 0, ai2Merged: 0, ai3Merged: 0, ai4Merged: 1, similarity: 0 });
+            });
+          }
+        }
         rows = mapSourceToAligned(srcArr, aligned);
       } else {
-        const maxLen = Math.max(srcArr.length, ai1Arr.length, ai2Arr.length, ai3Arr.length);
+        const maxLen = Math.max(srcArr.length, ai1Arr.length, ai2Arr.length, ai3Arr.length, ai4Arr.length);
         for (let i = 0; i < maxLen; i++) {
           const a1 = ai1Arr[i] || '';
           const a2 = ai2Arr[i] || '';
           const a3 = ai3Arr[i] || '';
+          const a4 = ai4Arr[i] || '';
           rows.push({
             source: srcArr[i] || '',
-            ai1: a1, ai2: a2, ai3: a3,
-            similarity: computeRowSimilarity([a1, a2, a3]),
+            ai1: a1, ai2: a2, ai3: a3, ai4: a4,
+            similarity: computeRowSimilarity(state.enableAI4 ? [a1, a2, a3, a4] : [a1, a2, a3]),
             ai1Merged: a1 ? 1 : 0,
             ai2Merged: a2 ? 1 : 0,
             ai3Merged: a3 ? 1 : 0,
+            ai4Merged: a4 ? 1 : 0,
             sourceApprox: false
           });
         }
@@ -2017,7 +2106,8 @@ ${contentBlock}
     }
 
     function getMatchBadge(p) {
-      const activeCount = [p.ai1, p.ai2, p.ai3].filter(x => x && x.trim() !== '').length;
+      const cols = state.enableAI4 ? [p.ai1, p.ai2, p.ai3, p.ai4] : [p.ai1, p.ai2, p.ai3];
+      const activeCount = cols.filter(x => x && x.trim() !== '').length;
       if (activeCount < 2) {
         return `<span class="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-medium">⚠️ มีข้อมูลแค่ ${activeCount} ตัว</span>`;
       }
@@ -2123,15 +2213,21 @@ ${contentBlock}
       const card = document.getElementById(`row-${idx}`);
       const btn = document.getElementById(`done-btn-${idx}`);
       if (p.done) {
-        card.classList.add('dm-row-done', 'border-[#85CED1]', 'opacity-85');
-        card.classList.remove('border-amber-200/80');
-        if (hideDoneRows) card.classList.add('hidden');
-        btn.className = 'px-4 py-1.5 rounded-xl bg-[#85CED1] hover:bg-[#70bfc3] text-slate-900 text-xs sm:text-sm font-semibold transition shadow-sm';
-        btn.innerHTML = '🐾 เสร็จแล้ว!';
-        if (hideDoneRows && state.paragraphs.every(x => x.done)) {
-          renderWorkspace();
-          showToast('เกลาครบทุกชุดแล้ว เก่งมาก! 🦴🎉');
-          return;
+        if (card) {
+          card.classList.add('dm-row-done', 'border-[#85CED1]', 'opacity-85');
+          card.classList.remove('border-amber-200/80');
+        }
+        if (btn) {
+          btn.className = 'px-4 py-1.5 rounded-xl bg-[#85CED1] hover:bg-[#70bfc3] text-slate-900 text-xs sm:text-sm font-semibold transition shadow-sm';
+          btn.innerHTML = '🐾 เสร็จแล้ว!';
+        }
+        if (hideDoneRows) {
+          if (card) card.remove();
+          if (state.paragraphs.every(x => x.done)) {
+            renderWorkspace();
+            showToast('เกลาครบทุกชุดแล้ว เก่งมาก! 🦴🎉');
+            return;
+          }
         }
         if (advanceOnDone) {
           const nextIdx = hideDoneRows
@@ -2227,6 +2323,9 @@ ${contentBlock}
       } else if (e.altKey && (e.code === 'Digit3' || e.key === '3')) {
         e.preventDefault();
         if (state.paragraphs[idx].ai3) pickTranslation(idx, 'ai3', 3);
+      } else if (state.enableAI4 && e.altKey && (e.code === 'Digit4' || e.key === '4')) {
+        e.preventDefault();
+        if (state.paragraphs[idx].ai4) pickTranslation(idx, 'ai4', 4);
       } else if ((e.ctrlKey || e.metaKey) && isEnterKeyEvent(e)) {
         e.preventDefault();
         e.stopPropagation();
@@ -2433,15 +2532,24 @@ ${contentBlock}
       const fontClass = state.fontSize || 'text-base';
       const totalRows = state.paragraphs.length;
 
+      const showAI4 = !!state.enableAI4;
       const name1 = escapeHtml(getAIName(1));
       const name2 = escapeHtml(getAIName(2));
       const name3 = escapeHtml(getAIName(3));
+      const name4 = showAI4 ? escapeHtml(getAIName(4)) : '';
 
-      const diffClasses = [
-        'dm-diff-1 bg-amber-200/80 px-0.5 rounded',
-        'dm-diff-2 bg-emerald-200/80 px-0.5 rounded',
-        'dm-diff-3 bg-sky-200/80 px-0.5 rounded'
-      ];
+      const diffClasses = showAI4
+        ? [
+            'dm-diff-1 bg-amber-200/80 px-0.5 rounded',
+            'dm-diff-2 bg-emerald-200/80 px-0.5 rounded',
+            'dm-diff-3 bg-sky-200/80 px-0.5 rounded',
+            'dm-diff-4 bg-violet-200/80 px-0.5 rounded'
+          ]
+        : [
+            'dm-diff-1 bg-amber-200/80 px-0.5 rounded',
+            'dm-diff-2 bg-emerald-200/80 px-0.5 rounded',
+            'dm-diff-3 bg-sky-200/80 px-0.5 rounded'
+          ];
 
       const allDoneHiddenBanner = (hideDoneRows && state.paragraphs.length > 0 && state.paragraphs.every(p => p.done))
         ? `<div class="dm-card bg-[#fffdf9] rounded-2xl border-2 border-[#85CED1] p-6 text-center space-y-2 shadow-sm">
@@ -2454,9 +2562,15 @@ ${contentBlock}
         : '';
 
       container.innerHTML = allDoneHiddenBanner + state.paragraphs.map((p, idx) => {
-        let [ai1Html, ai2Html, ai3Html] = useDiff
-          ? computeMultiDiffHtml([p.ai1 || '', p.ai2 || '', p.ai3 || ''], diffClasses)
-          : [escapeHtml(p.ai1 || ''), escapeHtml(p.ai2 || ''), escapeHtml(p.ai3 || '')];
+        if (hideDoneRows && p.done) return '';
+
+        const diffTexts = showAI4
+          ? [p.ai1 || '', p.ai2 || '', p.ai3 || '', p.ai4 || '']
+          : [p.ai1 || '', p.ai2 || '', p.ai3 || ''];
+        const diffOut = useDiff
+          ? computeMultiDiffHtml(diffTexts, diffClasses)
+          : diffTexts.map(t => escapeHtml(t));
+        let [ai1Html, ai2Html, ai3Html, ai4Html = ''] = diffOut;
 
         const struckMap = (p.struck && typeof p.struck === 'object') ? p.struck : {};
         const crossMap = (p.crossPicked && typeof p.crossPicked === 'object') ? p.crossPicked : {};
@@ -2466,13 +2580,17 @@ ${contentBlock}
         ai1Html = ai1Html ? wrapClickableSegments(ai1Html, idx, 'ai1', struckMap.ai1, false, crossMap.ai1) : '';
         ai2Html = ai2Html ? wrapClickableSegments(ai2Html, idx, 'ai2', struckMap.ai2, false, crossMap.ai2) : '';
         ai3Html = ai3Html ? wrapClickableSegments(ai3Html, idx, 'ai3', struckMap.ai3, false, crossMap.ai3) : '';
+        if (showAI4) {
+          ai4Html = ai4Html ? wrapClickableSegments(ai4Html, idx, 'ai4', struckMap.ai4, false, crossMap.ai4) : '';
+        }
         const sourceHtml = p.source ? wrapClickableSegments(escapeHtml(p.source), idx, 'source', struckMap.source, true) : '';
 
         const ai1Tag = p.ai1Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-amber-200/70 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200">รวม ${p.ai1Merged} บรรทัด</span>` : '';
         const ai2Tag = p.ai2Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-emerald-200/70 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200">รวม ${p.ai2Merged} บรรทัด</span>` : '';
         const ai3Tag = p.ai3Merged > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-sky-200/70 dark:bg-sky-900/70 text-sky-900 dark:text-sky-200">รวม ${p.ai3Merged} บรรทัด</span>` : '';
+        const ai4Tag = (showAI4 && p.ai4Merged > 1) ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-violet-200/70 dark:bg-violet-900/70 text-violet-900 dark:text-violet-200">รวม ${p.ai4Merged} บรรทัด</span>` : '';
 
-        const doneCardClass = (p.done ? 'dm-row-done border-[#85CED1] opacity-85' : 'border-amber-200/80') + (hideDoneRows && p.done ? ' hidden' : '');
+        const doneCardClass = p.done ? 'dm-row-done border-[#85CED1] opacity-85' : 'border-amber-200/80';
         const doneBtnClass = p.done
           ? 'px-4 py-1.5 rounded-xl bg-[#85CED1] hover:bg-[#70bfc3] text-slate-900 text-xs sm:text-sm font-semibold transition shadow-sm'
           : 'dm-select px-4 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-amber-50 text-stone-600 text-xs sm:text-sm font-medium transition';
@@ -2511,6 +2629,7 @@ ${contentBlock}
                 ${p.ai1 ? `<button onclick="pickTranslation(${idx}, 'ai1', 1)" data-ai-btn="1" title="คีย์ลัด: Alt + 1" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/60 hover:bg-amber-200 text-amber-800 dark:text-amber-200 font-medium transition">⬇️ ใช้ ${name1}</button>` : ''}
                 ${p.ai2 ? `<button onclick="pickTranslation(${idx}, 'ai2', 2)" data-ai-btn="2" title="คีย์ลัด: Alt + 2" class="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 hover:bg-emerald-200 text-emerald-800 dark:text-emerald-200 font-medium transition">⬇️ ใช้ ${name2}</button>` : ''}
                 ${p.ai3 ? `<button onclick="pickTranslation(${idx}, 'ai3', 3)" data-ai-btn="3" title="คีย์ลัด: Alt + 3" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/60 hover:bg-sky-200 text-sky-800 dark:text-sky-200 font-medium transition">⬇️ ใช้ ${name3}</button>` : ''}
+                ${(showAI4 && p.ai4) ? `<button onclick="pickTranslation(${idx}, 'ai4', 4)" data-ai-btn="4" title="คีย์ลัด: Alt + 4" class="px-2.5 py-1 rounded-lg bg-violet-100 dark:bg-violet-900/60 hover:bg-violet-200 text-violet-800 dark:text-violet-200 font-medium transition">⬇️ ใช้ ${name4}</button>` : ''}
                 <button id="strike-mode-btn-${idx}" type="button" onclick="toggleStrikeMode(${idx})" title="สลับเป็นโหมดคลิกขีดฆ่าเฉยๆ (ค่าเริ่มต้นคือโหมดจิ้มต่อคำ)" class="${isStrikeMode ? 'px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white border border-rose-600 shadow-sm font-semibold transition' : 'dm-select px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-rose-50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition'}">${isStrikeMode ? '✂️ กำลังขีดฆ่า' : '✂️ โหมดขีดฆ่า'}</button>
                 <button id="clear-struck-btn-${idx}" type="button" onclick="clearRowStruck(${idx})" title="ล้างรอยขีดฆ่าและไฮไลต์ทุกช่องในชุดนี้" class="${hasStruck ? '' : 'hidden '}dm-select px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-medium transition">↺ ล้างขีดฆ่า</button>
                 ${idx < totalRows - 1 ? `<button onclick="mergeWithNext(${idx})" title="รวมแถวนี้เข้ากับแถวถัดไป" class="dm-select px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-medium transition">🔗 รวมกับแถวถัดไป</button>` : ''}
@@ -2534,11 +2653,12 @@ ${contentBlock}
               </div>
             ` : ''}
 
-            <!-- 3-Column Side by Side AI 1, AI 2, AI 3 -->
-            <div class="dm-divider grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-amber-200/70">
+            <!-- 3 or 4 Column Side by Side AI 1, AI 2, AI 3 (, AI 4) -->
+            <div class="dm-divider grid grid-cols-1 ${showAI4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} divide-y lg:divide-y-0 lg:divide-x divide-amber-200/70">
               ${renderAICol('ai1', '🐶', 'text-amber-600 dark:text-amber-400', name1, ai1Tag, ai1Html, p.ai1)}
               ${renderAICol('ai2', '🐩', 'text-emerald-600 dark:text-emerald-400', name2, ai2Tag, ai2Html, p.ai2)}
               ${renderAICol('ai3', '🐕‍🦺', 'text-sky-600 dark:text-sky-400', name3, ai3Tag, ai3Html, p.ai3)}
+              ${showAI4 ? renderAICol('ai4', '🦊', 'text-violet-600 dark:text-violet-400', name4, ai4Tag, ai4Html, p.ai4) : ''}
             </div>
 
             <!-- Final Editable Area + AI Advisor + Done Button at Bottom -->
@@ -2615,6 +2735,7 @@ ${contentBlock}
       cur.ai1 = joinNonEmpty(cur.ai1, nxt.ai1);
       cur.ai2 = joinNonEmpty(cur.ai2, nxt.ai2);
       cur.ai3 = joinNonEmpty(cur.ai3, nxt.ai3);
+      cur.ai4 = joinNonEmpty(cur.ai4, nxt.ai4);
       cur.final = joinNonEmpty(cur.final, nxt.final);
       cur.done = cur.done && nxt.done;
       cur.advisorResult = null;
@@ -2626,7 +2747,8 @@ ${contentBlock}
       cur.ai1Merged = (cur.ai1Merged || 0) + (nxt.ai1Merged || 0);
       cur.ai2Merged = (cur.ai2Merged || 0) + (nxt.ai2Merged || 0);
       cur.ai3Merged = (cur.ai3Merged || 0) + (nxt.ai3Merged || 0);
-      cur.similarity = computeRowSimilarity([cur.ai1, cur.ai2, cur.ai3]);
+      cur.ai4Merged = (cur.ai4Merged || 0) + (nxt.ai4Merged || 0);
+      cur.similarity = computeRowSimilarity(state.enableAI4 ? [cur.ai1, cur.ai2, cur.ai3, cur.ai4] : [cur.ai1, cur.ai2, cur.ai3]);
 
       state.paragraphs.splice(idx + 1, 1);
       saveState();
@@ -2937,7 +3059,7 @@ ${contentBlock}
 แนวนิยาย: ${state.advisor.genre}${glossText}${prevPara}
 
 ข้อมูลสำหรับย่อหน้านี้:
-${p.source ? `[ต้นฉบับ]: ${wrapText(p.source)}\n` : ''}${p.ai1 ? `[${getAIName(1)}]: ${wrapText(p.ai1)}\n` : ''}${p.ai2 ? `[${getAIName(2)}]: ${wrapText(p.ai2)}\n` : ''}${p.ai3 ? `[${getAIName(3)}]: ${wrapText(p.ai3)}\n` : ''}
+${p.source ? `[ต้นฉบับ]: ${wrapText(p.source)}\n` : ''}${p.ai1 ? `[${getAIName(1)}]: ${wrapText(p.ai1)}\n` : ''}${p.ai2 ? `[${getAIName(2)}]: ${wrapText(p.ai2)}\n` : ''}${p.ai3 ? `[${getAIName(3)}]: ${wrapText(p.ai3)}\n` : ''}${(state.enableAI4 && p.ai4) ? `[${getAIName(4)}]: ${wrapText(p.ai4)}\n` : ''}
 งานของคุณ:
 1. "mixed": ผสมผสานจุดเด่นของคำแปลจาก AI ด้านบน (ความถูกต้องของความหมาย + ความสละสลวยของภาษา) ออกมาเป็นคำแปลภาษาไทยที่อ่านลื่นไหล เป็นธรรมชาติ และเข้ากับแนวนิยายที่สุด 1 เวอร์ชัน
 2. "advice": ให้คำแนะนำสั้นๆ กระชับ เป็นข้อๆ เกี่ยวกับคำศัพท์/สำนวนที่เหมาะกับบริบทมากกว่า หรือจุดที่ AI แปลคลาดเคลื่อน/ต่างกัน
@@ -2975,7 +3097,7 @@ ${p.source ? `[ต้นฉบับ]: ${wrapText(p.source)}\n` : ''}${p.ai1 ? `
 แนวนิยาย: ${state.advisor.genre}${glossText}
 
 ${prevPara}=== ข้อมูลของย่อหน้าปัจจุบัน (ชุดที่ ${idx + 1}) ===
-${p.source ? `[ต้นฉบับ]: ${wrapText(p.source)}\n` : ''}${p.ai1 ? `[${getAIName(1)}]: ${wrapText(p.ai1)}\n` : ''}${p.ai2 ? `[${getAIName(2)}]: ${wrapText(p.ai2)}\n` : ''}${p.ai3 ? `[${getAIName(3)}]: ${wrapText(p.ai3)}\n` : ''}[คำแปลที่ผู้แปลกำลังเกลาอยู่ในช่องปัจจุบัน]: ${wrapText(p.final || '')}
+${p.source ? `[ต้นฉบับ]: ${wrapText(p.source)}\n` : ''}${p.ai1 ? `[${getAIName(1)}]: ${wrapText(p.ai1)}\n` : ''}${p.ai2 ? `[${getAIName(2)}]: ${wrapText(p.ai2)}\n` : ''}${p.ai3 ? `[${getAIName(3)}]: ${wrapText(p.ai3)}\n` : ''}${(state.enableAI4 && p.ai4) ? `[${getAIName(4)}]: ${wrapText(p.ai4)}\n` : ''}[คำแปลที่ผู้แปลกำลังเกลาอยู่ในช่องปัจจุบัน]: ${wrapText(p.final || '')}
 ${prevAdvisorInfo}${nextPara}${historyText}
 คำถาม/ข้อปรึกษาจากผู้แปล: "${wrapText(userQuestion)}"
 
@@ -3354,7 +3476,8 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       const targets = state.paragraphs
         .map((p, idx) => ({ p, idx }))
         .filter(({ p }) => {
-          const activeCount = [p.ai1, p.ai2, p.ai3].filter(x => x && x.trim() !== '').length;
+          const cols = state.enableAI4 ? [p.ai1, p.ai2, p.ai3, p.ai4] : [p.ai1, p.ai2, p.ai3];
+          const activeCount = cols.filter(x => x && x.trim() !== '').length;
           return !p.done && !p.advisorResult && activeCount >= 2 && (p.similarity || 0) < 0.40;
         });
 
@@ -3552,12 +3675,15 @@ ${prevAdvisorInfo}${nextPara}${historyText}
           document.getElementById('nameAI1').value = state.ai1Name || 'AI 1';
           document.getElementById('nameAI2').value = state.ai2Name || 'AI 2';
           document.getElementById('nameAI3').value = state.ai3Name || 'AI 3';
+          if (document.getElementById('nameAI4')) document.getElementById('nameAI4').value = state.ai4Name || 'AI 4';
           document.getElementById('rawSource').value = state.rawSource || '';
           document.getElementById('rawAI1').value = state.rawAI1 || '';
           document.getElementById('rawAI2').value = state.rawAI2 || '';
           document.getElementById('rawAI3').value = state.rawAI3 || '';
+          if (document.getElementById('rawAI4')) document.getElementById('rawAI4').value = state.rawAI4 || '';
           document.getElementById('alignMode').value = state.alignMode || 'anchor';
           document.getElementById('fontSizeSelect').value = state.fontSize || 'text-base';
+          applyAI4UI();
 
           updateQuickSwitchLabel();
           updateLiveInputStats();
@@ -4066,6 +4192,9 @@ ${prevAdvisorInfo}${nextPara}${historyText}
         { slot: '2', name: String(document.getElementById('nameAI2')?.value || state.ai2Name || 'AI 2').trim() },
         { slot: '3', name: String(document.getElementById('nameAI3')?.value || state.ai3Name || 'AI 3').trim() }
       ];
+      if (state.enableAI4) {
+        slotNames.push({ slot: '4', name: String(document.getElementById('nameAI4')?.value || state.ai4Name || 'AI 4').trim() });
+      }
       sel.innerHTML = '';
       let matchedSlot = '';
       const prefLower = String(payload.preferredSlotName || 'novel trans').toLowerCase();
@@ -4954,7 +5083,7 @@ ${src}`;
       if (!confirm('ต้องการล้างข้อความทั้งหมดเพื่อเริ่มตอนใหม่ใช่หรือไม่? (ชื่อ AI, คลังคำศัพท์, คีย์ และโมเดลที่บันทึกไว้จะยังคงอยู่)')) return;
       state = {
         ...state,
-        rawSource: '', rawAI1: '', rawAI2: '', rawAI3: '',
+        rawSource: '', rawAI1: '', rawAI2: '', rawAI3: '', rawAI4: '',
         paragraphs: [],
         summaryResult: null,
         lastShelfRef: null
@@ -4963,6 +5092,7 @@ ${src}`;
       document.getElementById('rawAI1').value = '';
       document.getElementById('rawAI2').value = '';
       document.getElementById('rawAI3').value = '';
+      if (document.getElementById('rawAI4')) document.getElementById('rawAI4').value = '';
       document.getElementById('inputPanel').classList.remove('hidden');
       updateLiveInputStats();
       renderSummaryResult();
@@ -5027,12 +5157,15 @@ ${src}`;
             document.getElementById('nameAI1').value = state.ai1Name || 'AI 1';
             document.getElementById('nameAI2').value = state.ai2Name || 'AI 2';
             document.getElementById('nameAI3').value = state.ai3Name || 'AI 3';
+            if (document.getElementById('nameAI4')) document.getElementById('nameAI4').value = state.ai4Name || 'AI 4';
             document.getElementById('rawSource').value = state.rawSource || '';
             document.getElementById('rawAI1').value = state.rawAI1 || '';
             document.getElementById('rawAI2').value = state.rawAI2 || '';
             document.getElementById('rawAI3').value = state.rawAI3 || '';
+            if (document.getElementById('rawAI4')) document.getElementById('rawAI4').value = state.rawAI4 || '';
             document.getElementById('alignMode').value = state.alignMode || 'anchor';
             document.getElementById('fontSizeSelect').value = state.fontSize || 'text-base';
+            applyAI4UI();
             updateQuickSwitchLabel();
             updateLiveInputStats();
             renderSummaryResult();
@@ -5107,6 +5240,8 @@ ${src}`;
         rawAI1: s.rawAI1 || '',
         rawAI2: s.rawAI2 || '',
         rawAI3: s.rawAI3 || '',
+        rawAI4: s.rawAI4 || '',
+        enableAI4: !!s.enableAI4,
         alignMode: s.alignMode || 'anchor',
         paragraphs: Array.isArray(s.paragraphs) ? s.paragraphs : [],
         glossary: Array.isArray(s.glossary) ? s.glossary : [],
@@ -5252,6 +5387,8 @@ ${src}`;
       state.rawAI1 = p.rawAI1 || '';
       state.rawAI2 = p.rawAI2 || '';
       state.rawAI3 = p.rawAI3 || '';
+      state.rawAI4 = p.rawAI4 || '';
+      state.enableAI4 = !!p.enableAI4;
       state.alignMode = p.alignMode || 'anchor';
       state.paragraphs = Array.isArray(p.paragraphs) ? p.paragraphs : [];
       state.glossary = Array.isArray(p.glossary) ? p.glossary : [];
@@ -5267,7 +5404,9 @@ ${src}`;
       document.getElementById('rawAI1').value = state.rawAI1;
       document.getElementById('rawAI2').value = state.rawAI2;
       document.getElementById('rawAI3').value = state.rawAI3;
+      if (document.getElementById('rawAI4')) document.getElementById('rawAI4').value = state.rawAI4;
       document.getElementById('alignMode').value = state.alignMode;
+      applyAI4UI();
       updateLiveInputStats();
       renderSummaryResult();
       if (state.paragraphs.length > 0) {
@@ -5296,7 +5435,7 @@ ${src}`;
       pomeJobsIndex.activeJobId = newId;
       saveJobsIndexLocal();
 
-      const emptyPayload = { rawSource: '', rawAI1: '', rawAI2: '', rawAI3: '', alignMode: state.alignMode || 'anchor', paragraphs: [], glossary: [], summaryResult: null, lastShelfRef: null };
+      const emptyPayload = { rawSource: '', rawAI1: '', rawAI2: '', rawAI3: '', rawAI4: '', enableAI4: false, alignMode: state.alignMode || 'anchor', paragraphs: [], glossary: [], summaryResult: null, lastShelfRef: null };
       try {
         _origPomeSetItem.call(localStorage, POME_JOB_DATA_PREFIX + newId, JSON.stringify(emptyPayload));
       } catch (_) {}
@@ -5775,6 +5914,7 @@ ${src}`;
             obj.rawAI1 = '';
             obj.rawAI2 = '';
             obj.rawAI3 = '';
+            obj.rawAI4 = '';
           }
           let out = JSON.stringify(obj);
           if (out.length > 940000 && Array.isArray(obj?.paragraphs)) {
