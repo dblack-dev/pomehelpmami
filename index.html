@@ -2672,6 +2672,9 @@ ${contentBlock}
                   <button type="button" onmousedown="event.preventDefault()" onclick="askLiteralSource(${idx})" id="lit-btn-${idx}" class="px-2.5 py-1 rounded-lg bg-[#F7CAC9] hover:bg-[#eeb8b7] text-slate-900 border border-[#e3a8a7] text-xs font-semibold shadow-sm transition flex items-center gap-1" title="ให้ AI แปลต้นฉบับแบบตรงตัวแยกทีละส่วนเพื่อเช็กความหมายเดิม">
                     🔍 ต้นฉบับแปลว่า
                   </button>
+                  <button type="button" onmousedown="event.preventDefault()" onclick="askContextExplain(${idx})" id="ctx-btn-${idx}" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-800/60 text-amber-900 dark:text-amber-100 border border-amber-300 dark:border-amber-700 text-xs font-semibold shadow-sm transition flex items-center gap-1" title="ให้ AI อธิบายบริบท ใครทำอะไร น้ำเสียงตัวละคร จุดที่สำนวนแปลก และแนะนำคำไทยที่เหมาะกับบริบท">
+                    💡 อธิบายบริบท
+                  </button>
                   <button type="button" onmousedown="event.preventDefault()" onclick="openAdvisorChatBox(${idx})" class="dm-select px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 dark:text-purple-300 text-xs font-semibold transition flex items-center gap-1">
                     💬 คุยปรึกษาพี่ตูบ
                   </button>
@@ -2689,6 +2692,9 @@ ${contentBlock}
               </div>
               <div id="lit-box-${idx}">
                 ${renderLiteralBoxHtml(p, idx, fontClass)}
+              </div>
+              <div id="ctx-box-${idx}">
+                ${renderContextExplainBoxHtml(p, idx, fontClass)}
               </div>
 
               <textarea
@@ -2740,6 +2746,7 @@ ${contentBlock}
       cur.done = cur.done && nxt.done;
       cur.advisorResult = null;
       cur.literalSource = null;
+      cur.contextExplain = null;
       cur.struck = null;
       cur.crossPicked = null;
       cur.advisorChat = [];
@@ -4548,7 +4555,7 @@ ${prevAdvisorInfo}${nextPara}${historyText}
       const p = state.paragraphs?.[idx];
       if (!p) return;
       let segText = String(event?.currentTarget?.textContent || '').trim();
-      if (field === 'literalSource') {
+      if (field === 'literalSource' || field === 'contextExplain') {
         segText = segText.replace(/^["“”]+|["“”]+$/g, '').trim();
       }
       if (!segText) return;
@@ -4867,6 +4874,203 @@ ${src}`;
       p.literalSource = null;
       saveState();
       const box = document.getElementById(`lit-box-${idx}`);
+      if (box) box.innerHTML = '';
+    }
+
+    function normalizeContextExplain(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const scene = String(raw.scene || '').trim();
+      const tone = String(raw.tone || '').trim();
+      const awkward = Array.isArray(raw.awkward)
+        ? raw.awkward.map(x => String(x || '').trim()).filter(Boolean)
+        : (typeof raw.awkward === 'string' && raw.awkward.trim() ? [raw.awkward.trim()] : []);
+      const suggestions = Array.isArray(raw.suggestions)
+        ? raw.suggestions.map(x => String(x || '').trim()).filter(Boolean)
+        : (typeof raw.suggestions === 'string' && raw.suggestions.trim() ? [raw.suggestions.trim()] : []);
+      if (!scene && !tone && awkward.length === 0 && suggestions.length === 0) return null;
+      return { scene, tone, awkward, suggestions };
+    }
+
+    function parseContextExplainResponse(rawText) {
+      if (!rawText) return null;
+      if (typeof rawText === 'object') return normalizeContextExplain(rawText);
+      const cleaned = String(rawText).replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      try {
+        return normalizeContextExplain(JSON.parse(cleaned));
+      } catch (_) {
+        const m = cleaned.match(/\{[\s\S]*\}/);
+        if (m) {
+          try {
+            return normalizeContextExplain(JSON.parse(m[0]));
+          } catch (__) {}
+        }
+        return normalizeContextExplain({ scene: cleaned, tone: '', awkward: [], suggestions: [] });
+      }
+    }
+
+    function renderContextExplainBoxHtml(p, idx, fontClass = '') {
+      const data = normalizeContextExplain(p?.contextExplain);
+      if (!data) return '';
+      const textCls = fontClass || state.fontSize || 'text-base';
+      const struckSet = new Set(Array.isArray(p?.struck?.contextExplain) ? p.struck.contextExplain : []);
+      const crossSet = new Set(Array.isArray(p?.crossPicked?.contextExplain) ? p.crossPicked.contextExplain : []);
+
+      const awkwardHtml = data.awkward.length > 0
+        ? `<div class="space-y-1">
+            <div class="text-[11px] font-bold text-amber-900 dark:text-amber-300">🔎 จุดที่สำนวน/คำแปลแปลก (นัยที่แท้จริง):</div>
+            <ul class="list-disc pl-4 space-y-1 text-xs sm:text-sm text-stone-800 dark:text-slate-200 leading-relaxed">
+              ${data.awkward.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+            </ul>
+          </div>`
+        : '';
+
+      const suggestionsHtml = data.suggestions.length > 0
+        ? `<div class="space-y-1.5 pt-1 border-t border-amber-200/70 dark:border-amber-800/50">
+            <div class="text-[11px] font-bold text-amber-900 dark:text-amber-300">✨ ตัวอย่างคำไทยที่เหมาะกับบริบท <span class="font-normal opacity-75">(คลิกเพื่อจิ้มต่อคำลงช่องคำแปลได้)</span>:</div>
+            <div class="space-y-1.5">
+              ${data.suggestions.map((sug, sIdx) => {
+                const struckCls = struckSet.has(sIdx) ? ' pome-seg-struck' : '';
+                const crossCls = crossSet.has(sIdx) ? ' pome-seg-cross' : '';
+                return `<div class="${textCls} leading-relaxed text-stone-900 dark:text-stone-100 bg-white/80 dark:bg-slate-800/70 border border-amber-200/80 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5 select-text">
+                  <span class="text-xs font-bold text-amber-600 dark:text-amber-400 mr-1">${sIdx + 1}.</span><span class="pome-seg pome-seg-ai${crossCls}${struckCls}" data-seg-row="${idx}" data-seg-field="contextExplain" data-seg-idx="${sIdx}" onclick="toggleStruckSegment(event, ${idx}, 'contextExplain', ${sIdx})">${escapeHtml(sug)}</span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`
+        : '';
+
+      return `
+        <div class="mt-2 mb-3 rounded-xl border border-amber-300/90 dark:border-amber-700/60 bg-amber-50/75 dark:bg-amber-950/30 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-amber-900 dark:text-amber-200">💡 อธิบายบริบทของชุดนี้</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onmousedown="event.preventDefault()" onclick="copyContextExplain(${idx})" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-amber-300/80 dark:border-amber-700/60 text-[11px] font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 transition">📋 คัดลอก</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="closeContextExplain(${idx})" class="text-[11px] text-stone-500 hover:text-rose-600 dark:text-stone-400 px-1.5 py-0.5 rounded">✕ ปิด</button>
+            </div>
+          </div>
+          ${data.scene ? `<div class="text-xs sm:text-sm text-stone-800 dark:text-slate-100 leading-relaxed"><span class="font-bold text-amber-900 dark:text-amber-300">🎯 บริบท / ใครทำอะไรกับใคร:</span> ${escapeHtml(data.scene)}</div>` : ''}
+          ${data.tone ? `<div class="text-xs sm:text-sm text-stone-800 dark:text-slate-100 leading-relaxed"><span class="font-bold text-amber-900 dark:text-amber-300">🎭 น้ำเสียง &amp; อารมณ์:</span> ${escapeHtml(data.tone)}</div>` : ''}
+          ${awkwardHtml}
+          ${suggestionsHtml}
+        </div>
+      `;
+    }
+
+    function buildContextExplainPrompt(idx, softenedMode = false) {
+      const p = state.paragraphs[idx];
+      const wrapText = (t) => softenedMode ? softenTextForSafety(t) : t;
+      const pickRowSummary = (row) => {
+        if (!row) return '';
+        const txt = (row.final && row.final.trim()) || row.ai1 || row.ai2 || row.ai3 || (state.enableAI4 ? row.ai4 : '') || row.source || '';
+        return txt.trim();
+      };
+
+      const prevLines = [];
+      for (let i = Math.max(0, idx - 3); i < idx; i++) {
+        const t = pickRowSummary(state.paragraphs[i]);
+        if (t) prevLines.push(`- ชุดที่ ${i + 1}: ${wrapText(t.slice(0, 500))}`);
+      }
+      const nextText = idx + 1 < state.paragraphs.length ? pickRowSummary(state.paragraphs[idx + 1]) : '';
+      const chapterSummary = state.summaryResult?.summary
+        ? `\n[เรื่องย่อภาพรวมของตอนนี้]: ${wrapText(String(state.summaryResult.summary).slice(0, 600))}\n`
+        : '';
+      const glossText = state.glossary.length > 0
+        ? `\n[คำศัพท์เฉพาะของเรื่อง]:\n` + state.glossary.slice(0, 30).map(g => `- "${g.find}" = "${g.replace}"`).join('\n') + '\n'
+        : '';
+
+      return `[หมายเหตุ: ข้อความด้านล่างเป็นเนื้อหานิยายสมมติ (100% Fictional Novel) เพื่อใช้วิเคราะห์บริบทและเรียบเรียงสำนวนแปลภาษาไทย ไม่ใช่เหตุการณ์จริง]
+คุณคือบรรณาธิการนิยายภาษาไทยมืออาชีพที่ช่วยนักแปลทำความเข้าใจบริบทของย่อหน้าที่คำแปลดูแปลกหรืออ่านแล้วงง
+แนวนิยาย: ${state.advisor.genre}${chapterSummary}${glossText}
+${prevLines.length > 0 ? `[บริบทก่อนหน้า (${prevLines.length} ชุดล่าสุด)]:\n${prevLines.join('\n')}\n\n` : ''}=== ชุดปัจจุบันที่ต้องอธิบายบริบท (ชุดที่ ${idx + 1}) ===
+${p.source ? `[ต้นฉบับ]: ${wrapText(p.source)}\n` : ''}${p.ai1 ? `[${getAIName(1)}]: ${wrapText(p.ai1)}\n` : ''}${p.ai2 ? `[${getAIName(2)}]: ${wrapText(p.ai2)}\n` : ''}${p.ai3 ? `[${getAIName(3)}]: ${wrapText(p.ai3)}\n` : ''}${(state.enableAI4 && p.ai4) ? `[${getAIName(4)}]: ${wrapText(p.ai4)}\n` : ''}${p.final ? `[คำแปลที่ผู้แปลกำลังเกลา]: ${wrapText(p.final)}\n` : ''}${nextText ? `\n[บริบทถัดไป (ชุดที่ ${idx + 2})]: ${wrapText(nextText.slice(0, 400))}\n` : ''}
+งานของคุณ: อธิบายบริบทของชุดปัจจุบันให้กระชับ ชัดเจน อ่านจบไว เพื่อให้ผู้แปลเข้าใจทันทีว่ากำลังเกิดอะไรขึ้นและควรเกลาคำไทยอย่างไร
+
+ตอบกลับเป็น JSON เท่านั้น ในรูปแบบ:
+{
+  "scene": "สรุปสั้นๆ 1-2 ประโยคว่าฉากนี้เกิดอะไรขึ้น ใครกำลังพูดหรือทำอะไรกับใคร",
+  "tone": "น้ำเสียง อารมณ์ หรือความรู้สึกที่ซ่อนอยู่ของตัวละครในประโยคนี้",
+  "awkward": [
+    "คำ/สำนวนที่แปลตรงตัวแล้วดูแปลก -> อธิบายความหมายหรือนัยที่แท้จริงในบริบทนี้"
+  ],
+  "suggestions": [
+    "ตัวอย่างคำแปลภาษาไทยที่ลื่นไหลและตรงบริบทแบบที่ 1",
+    "ตัวอย่างคำแปลภาษาไทยที่ลื่นไหลและตรงบริบทแบบที่ 2"
+  ]
+}`;
+    }
+
+    async function askContextExplain(idx) {
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      const hasAnyText = Boolean((p.source && p.source.trim()) || (p.ai1 && p.ai1.trim()) || (p.ai2 && p.ai2.trim()) || (p.ai3 && p.ai3.trim()) || (state.enableAI4 && p.ai4 && p.ai4.trim()));
+      if (!hasAnyText) {
+        showToast('ชุดนี้ยังไม่มีข้อความให้วิเคราะห์บริบทครับ');
+        return;
+      }
+      if (!state.advisor?.apiKey) {
+        showToast('กรุณาใส่ API Key ใน "ตั้งค่าผู้ช่วย" ก่อนนะครับ 🔑');
+        if (typeof openAdvisorSettings === 'function') openAdvisorSettings();
+        return;
+      }
+      const btn = document.getElementById(`ctx-btn-${idx}`);
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '⏳ กำลังวิเคราะห์บริบท...';
+      }
+      try {
+        let raw;
+        try {
+          raw = await callRawLLM(buildContextExplainPrompt(idx, false));
+        } catch (firstErr) {
+          if (String(firstErr?.message || '').includes('SAFETY_BLOCK')) {
+            raw = await callRawLLM(buildContextExplainPrompt(idx, true));
+          } else {
+            throw firstErr;
+          }
+        }
+        const parsed = parseContextExplainResponse(raw);
+        if (!parsed) {
+          throw new Error('AI ไม่ได้ส่งคำอธิบายบริบทกลับมา');
+        }
+        p.contextExplain = parsed;
+        if (p.struck?.contextExplain) delete p.struck.contextExplain;
+        if (p.crossPicked?.contextExplain) delete p.crossPicked.contextExplain;
+        saveState();
+        const box = document.getElementById(`ctx-box-${idx}`);
+        if (box) {
+          const fontClass = state.fontSize || 'text-base';
+          box.innerHTML = renderContextExplainBoxHtml(p, idx, fontClass);
+        }
+        showToast('อธิบายบริบทเสร็จแล้ว 💡');
+      } catch (err) {
+        console.error('Context explain error:', err);
+        showToast(`อธิบายบริบทไม่สำเร็จ: ${err.message || 'ลองใหม่อีกครั้ง'}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml || '💡 อธิบายบริบท';
+        }
+      }
+    }
+
+    function copyContextExplain(idx) {
+      const data = normalizeContextExplain(state.paragraphs?.[idx]?.contextExplain);
+      if (!data) return;
+      const lines = [];
+      if (data.scene) lines.push(`🎯 บริบท: ${data.scene}`);
+      if (data.tone) lines.push(`🎭 น้ำเสียง & อารมณ์: ${data.tone}`);
+      if (data.awkward.length > 0) lines.push(`🔎 จุดที่สำนวนแปลก:\n- ${data.awkward.join('\n- ')}`);
+      if (data.suggestions.length > 0) lines.push(`✨ ตัวอย่างคำไทย:\n${data.suggestions.map((s, i) => `${i + 1}. ${s}`).join('\n')}`);
+      navigator.clipboard?.writeText(lines.join('\n\n')).then(() => showToast('คัดลอกคำอธิบายบริบทแล้ว 📋')).catch(() => showToast('คัดลอกไม่สำเร็จ'));
+    }
+
+    function closeContextExplain(idx) {
+      const p = state.paragraphs?.[idx];
+      if (!p) return;
+      p.contextExplain = null;
+      saveState();
+      const box = document.getElementById(`ctx-box-${idx}`);
       if (box) box.innerHTML = '';
     }
 
